@@ -22,13 +22,10 @@
                             <h1 id="hero-title">Pelayanan Kefarmasian Modern &amp; Terpercaya untuk Keluarga Anda</h1>
                             <p class="hero-description">Temukan obat bebas, vitamin, hingga penebusan resep dokter secara cepat, aman, dan didampingi langsung oleh Apoteker Penanggung Jawab berlisensi.</p>
 
-                            <form class="medicine-search" action="{{ route('home') }}#katalog" method="GET" role="search">
-                                @if ($category)
-                                    <input type="hidden" name="kategori" value="{{ $category }}">
-                                @endif
+                            <form class="medicine-search" action="{{ route('katalog.index') }}" method="GET" role="search">
                                 <label class="visually-hidden" for="medicine-query">Cari nama obat, vitamin, atau kategori</label>
                                 <img src="{{ asset('images/apotek/search.svg') }}" alt="" aria-hidden="true">
-                                <input id="medicine-query" type="search" name="q" value="{{ $search }}" placeholder="Cari nama obat, vitamin, atau kategori...">
+                                <input id="medicine-query" type="search" name="search" value="{{ $search }}" placeholder="Cari nama obat, vitamin, atau kategori...">
                                 <button type="submit">Cari Obat</button>
                             </form>
 
@@ -110,7 +107,7 @@
                             <div class="medicine-grid">
                                 @foreach ($medicines as $medicine)
                                     <article class="medicine-card">
-                                        <a class="medicine-image-link" href="{{ route('home', ['q' => $medicine['name']]) }}#katalog" aria-label="Lihat detail {{ $medicine['name'] }}">
+                                        <a class="medicine-image-link" href="{{ route('obat.detail', ['slug' => $medicine['slug']]) }}" aria-label="Lihat detail {{ $medicine['name'] }}">
                                             <img class="medicine-image" src="{{ asset('images/apotek/' . $medicine['image']) }}" alt="{{ $medicine['name'] }}" loading="lazy">
                                         </a>
                                         <div class="medicine-badges">
@@ -125,7 +122,7 @@
                                         </div>
                                         <div class="medicine-card-footer">
                                             <strong>Rp {{ number_format($medicine['price'], 0, ',', '.') }}</strong>
-                                            <a href="{{ route('home', ['q' => $medicine['name']]) }}#katalog">Lihat Detail</a>
+                                            <a href="{{ route('obat.detail', ['slug' => $medicine['slug']]) }}">Lihat Detail</a>
                                         </div>
                                     </article>
                                 @endforeach

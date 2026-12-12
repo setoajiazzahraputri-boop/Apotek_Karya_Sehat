@@ -16,6 +16,7 @@ class HomeController extends Controller
 
         $medicines = collect([
             [
+                'slug' => 'paracetamol-500-mg',
                 'name' => 'Paracetamol 500 mg / Strip',
                 'category' => 'Obat Bebas',
                 'description' => 'Strip 10 tablet · Penurun demam & nyeri',
@@ -24,6 +25,7 @@ class HomeController extends Controller
                 'prescription' => false,
             ],
             [
+                'slug' => 'vitamin-c-1000-mg',
                 'name' => 'Vitamin C 1000 mg',
                 'category' => 'Vitamin & Suplemen',
                 'description' => 'Botol 30 tablet · Daya tahan tubuh',
@@ -32,6 +34,7 @@ class HomeController extends Controller
                 'prescription' => false,
             ],
             [
+                'slug' => 'amoxicillin-500-mg',
                 'name' => 'Amoxicillin 500 mg / Strip',
                 'category' => 'Obat Resep',
                 'description' => 'Strip 10 kapsul · Antibiotik infeksi',
@@ -40,6 +43,7 @@ class HomeController extends Controller
                 'prescription' => true,
             ],
             [
+                'slug' => 'sirup-batuk-herbal',
                 'name' => 'Sirup Batuk Herbal',
                 'category' => 'Obat Bebas',
                 'description' => 'Botol 100 ml · Meredakan batuk berdahak',

@@ -12,7 +12,7 @@
 
         <div class="navigation-links">
             <a href="{{ route('home') }}" @class(['navigation-link-active' => request()->routeIs('home')])>Beranda</a>
-            <a href="{{ route('home') }}#katalog">Daftar Obat</a>
+            <a href="{{ route('katalog.index') }}" @class(['navigation-link-active' => request()->routeIs('katalog.index', 'obat.detail')])>Daftar Obat</a>
             <a href="{{ route('home') }}#informasi-apotek">Informasi Apotek</a>
             <a href="{{ route('home') }}#pesanan-saya">Pesanan Saya</a>
         </div>
