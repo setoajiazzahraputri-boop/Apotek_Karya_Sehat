@@ -1,0 +1,46 @@
+<?php
+
+return [
+    'verificationCount' => 5,
+    'orders' => [
+        [
+            'id' => 'AKS-2410',
+            'customer' => 'Fairuz Nur Afif Edy Putra',
+            'medicine' => '2x Amoxicillin 500 mg',
+            'hasPrescription' => true,
+            'prescriptionStatus' => 'Ada Foto Resep',
+            'paymentStatus' => 'Belum bayar',
+            'paymentTone' => 'pending',
+            'total' => 35000,
+            'doctor' => 'dr. Rina Wulandari',
+            'clinic' => 'Klinik Sehat Bersama',
+            'prescriptionDate' => '10 Desember 2026',
+        ],
+        [
+            'id' => 'AKS-2409',
+            'customer' => 'Azzahra Asmarani',
+            'medicine' => '1x Azithromycin 500 mg',
+            'hasPrescription' => true,
+            'prescriptionStatus' => 'Ada Foto Resep',
+            'paymentStatus' => 'Belum bayar',
+            'paymentTone' => 'pending',
+            'total' => 58000,
+            'doctor' => 'dr. Bima Prasetya',
+            'clinic' => 'RSU Banyumas',
+            'prescriptionDate' => '10 Desember 2026',
+        ],
+        [
+            'id' => 'AKS-2408',
+            'customer' => 'Dewi Lestari',
+            'medicine' => '1x Sirup Batuk Herbal',
+            'hasPrescription' => false,
+            'prescriptionStatus' => 'Obat Bebas',
+            'paymentStatus' => 'Dibayar',
+            'paymentTone' => 'paid',
+            'total' => 37500,
+            'doctor' => null,
+            'clinic' => null,
+            'prescriptionDate' => null,
+        ],
+    ],
+];
