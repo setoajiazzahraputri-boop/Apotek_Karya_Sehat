@@ -13,6 +13,9 @@ class DashboardController extends Controller
     {
         abort_unless($request->user()?->role === 'admin', 403);
 
-        return view('admin.dashboard', $dashboardData->forMonth($request->query('month')));
+        return view('admin.dashboard', $dashboardData->forPeriod(
+            $request->query('month'),
+            $request->query('year')
+        ));
     }
 }
