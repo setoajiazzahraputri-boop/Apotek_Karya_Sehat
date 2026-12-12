@@ -13,15 +13,17 @@
         .report-period { margin: 0; color: #edf7f0; font-size: 11px; }
         .report-created { margin-top: 5px; color: #c9e3d2; font-size: 8px; }
         h2 { margin: 22px 0 9px; color: #0b4f26; font-size: 13px; }
-        .metrics { width: 100%; margin-top: 14px; border-spacing: 6px 0; table-layout: fixed; }
-        .metrics td { width: 25%; padding: 10px; border: 1px solid #e1e7e3; border-radius: 7px; vertical-align: top; }
+        .metrics { width: 100%; margin-top: 14px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+        .metrics td { width: 25%; padding: 10px 8px; border: 1px solid #e1e7e3; border-radius: 7px; vertical-align: top; }
+        .metrics td:not(:last-child) { border-right: 6px solid #fff; }
         .metric-label { display: block; min-height: 24px; color: #5a6b61; font-size: 8px; line-height: 1.4; }
         .metric-value { display: block; margin-top: 5px; color: #0f7a3a; font-size: 13px; font-weight: bold; }
-        table.report-table { width: 100%; border-collapse: collapse; }
+        table.report-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .report-table th { padding: 8px 7px; background: #e9f5ee; color: #0b4f26; font-size: 8px; text-align: left; }
-        .report-table td { padding: 7px; border-bottom: 1px solid #e1e7e3; font-size: 8px; line-height: 1.45; }
+        .report-table td { padding: 7px; border-bottom: 1px solid #e1e7e3; font-size: 8px; line-height: 1.45; overflow-wrap: break-word; }
         .report-table .amount { text-align: right; white-space: nowrap; }
         .report-table .status { color: #ac5b09; }
+        .report-table .selected-period td { background: #f1faf4; font-weight: bold; }
         .report-note { margin-top: 18px; padding-top: 8px; border-top: 1px solid #e1e7e3; color: #5a6b61; font-size: 8px; }
     </style>
 </head>
@@ -46,7 +48,7 @@
     <table class="report-table">
         <thead>
             <tr>
-                <th>Bulan</th>
+                <th>Periode</th>
                 <th class="amount">Obat Bebas</th>
                 <th class="amount">Obat Resep</th>
                 <th class="amount">Total</th>
@@ -54,11 +56,11 @@
         </thead>
         <tbody>
             @foreach ($salesTrend as $point)
-                <tr>
-                    <td>{{ $point['month'] }} {{ substr($selectedMonth, 0, 4) }}</td>
-                    <td class="amount">Rp {{ number_format($point['free'] * 1000000, 0, ',', '.') }}</td>
-                    <td class="amount">Rp {{ number_format($point['prescription'] * 1000000, 0, ',', '.') }}</td>
-                    <td class="amount">Rp {{ number_format(($point['free'] + $point['prescription']) * 1000000, 0, ',', '.') }}</td>
+                <tr class="{{ $point['isSelected'] ? 'selected-period' : '' }}">
+                    <td>{{ $point['label'] }}</td>
+                    <td class="amount">Rp {{ number_format($point['free'], 0, ',', '.') }}</td>
+                    <td class="amount">Rp {{ number_format($point['prescription'], 0, ',', '.') }}</td>
+                    <td class="amount">Rp {{ number_format($point['total'], 0, ',', '.') }}</td>
                 </tr>
             @endforeach
         </tbody>
@@ -88,6 +90,6 @@
         </tbody>
     </table>
 
-    <p class="report-note">Laporan ini dibuat dari data mock aplikasi untuk keperluan pratinjau. Nilai dapat berubah setelah integrasi database.</p>
+    <p class="report-note">Total penjualan pada ringkasan adalah total bulan terpilih dan nilainya sama dengan kolom Total pada baris yang disorot. Aktivitas pesanan merupakan sampel terbaru, bukan penjumlahan seluruh transaksi. Laporan ini menggunakan data mock dan perlu dihubungkan ke database/API.</p>
 </body>
 </html>

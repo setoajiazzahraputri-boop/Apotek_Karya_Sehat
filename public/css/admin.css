@@ -98,8 +98,7 @@ body.admin-page {
 .admin-nav-item svg,
 .summary-icon svg,
 .download-button svg,
-.view-all-button svg,
-.period-control svg {
+.view-all-button svg {
     width: 18px;
     height: 18px;
     fill: none;
@@ -205,37 +204,42 @@ body.admin-page {
 }
 
 .period-filter {
-    position: relative;
     display: flex;
-    min-width: 198px;
+    width: 272px;
+    min-width: 0;
+    flex: 0 1 272px;
+    gap: 8px;
 }
+
+.period-field {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--ink-600);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 14px;
+}
+
+.period-field.year-field { flex: 0 0 92px; }
+
+.period-field span { padding-left: 2px; }
 
 .period-control {
     width: 100%;
     min-height: 36px;
     appearance: none;
-    padding: 8px 36px 8px 16px;
+    padding: 8px 10px;
     border: 1px solid var(--line);
     border-radius: 10px;
     background: #fff;
     color: var(--ink-900);
-    font: inherit;
+    font-family: inherit;
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-}
-
-.period-chevron {
-    position: absolute;
-    top: 50%;
-    right: 12px;
-    width: 14px;
-    height: 14px;
-    fill: none;
-    pointer-events: none;
-    stroke: var(--ink-600);
-    stroke-width: 1.8;
-    transform: translateY(-50%);
 }
 
 .download-button {
@@ -859,8 +863,7 @@ body.admin-page {
 @media (max-width: 600px) {
     .admin-page-header { flex-direction: column; }
     .admin-header-actions { width: 100%; padding-top: 0; }
-    .period-filter { min-width: 0; flex: 1; }
-    .period-control { min-width: 0; }
+    .period-filter { width: auto; flex: 1; }
     .download-button { width: 52px; flex-basis: 52px; }
     .download-button span { display: none; }
     .admin-summary { grid-template-columns: 1fr; gap: 12px; }

@@ -14,8 +14,11 @@ class DashboardReportController extends Controller
     {
         abort_unless($request->user()?->role === 'admin', 403);
 
-        $report = $dashboardData->forMonth($request->query('month'));
-        $filename = 'laporan-penjualan-apotek-' . $report['selectedMonth'] . '.pdf';
+        $report = $dashboardData->forPeriod(
+            $request->query('month'),
+            $request->query('year')
+        );
+        $filename = 'laporan-penjualan-apotek-'.$report['selectedPeriod'].'.pdf';
 
         return Pdf::loadView('admin.reports.monthly', $report)
             ->setPaper('a4', 'portrait')
