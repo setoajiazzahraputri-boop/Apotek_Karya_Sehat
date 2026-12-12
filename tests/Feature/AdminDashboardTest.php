@@ -92,7 +92,10 @@ class AdminDashboardTest extends TestCase
         $response->assertOk();
         $response->assertHeader('content-type', 'application/pdf');
         $response->assertHeader('content-disposition', 'attachment; filename=laporan-penjualan-apotek-2026-11.pdf');
-        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $pdf = $response->getContent();
+        $this->assertStringStartsWith('%PDF-', $pdf);
+        preg_match_all('/\/Type\s*\/Page\b/', $pdf, $pages);
+        $this->assertCount(1, $pages[0]);
     }
 
     public function test_admin_can_download_a_pdf_for_an_early_supported_period(): void
