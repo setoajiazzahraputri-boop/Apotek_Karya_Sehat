@@ -15,8 +15,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    document.querySelector('#dashboard-month')?.addEventListener('change', (event) => {
-        event.currentTarget.form.requestSubmit();
+    document.querySelectorAll('#dashboard-month, #dashboard-year').forEach((select) => {
+        select.addEventListener('change', (event) => {
+            event.currentTarget.form.requestSubmit();
+        });
     });
 
     document.querySelectorAll('.order-row[data-order-url]').forEach((row) => {
