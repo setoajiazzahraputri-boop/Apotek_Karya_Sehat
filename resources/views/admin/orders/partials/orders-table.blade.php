@@ -14,7 +14,7 @@
             <tbody>
                 @foreach ($orders as $order)
                     @php($orderUrl = route('admin.orders', ['order' => $order['id']]) . '#verification-panel')
-                    <tr class="order-row {{ $selectedOrder['id'] === $order['id'] ? 'is-selected' : '' }}"
+                    <tr class="order-row {{ $selectedOrder && $selectedOrder['id'] === $order['id'] ? 'is-selected' : '' }}"
                         data-order-url="{{ $orderUrl }}"
                         tabindex="0"
                         aria-label="Pilih pesanan {{ $order['id'] }} untuk pemeriksaan">
@@ -33,18 +33,19 @@
                         </td>
                         <td><span class="order-badge payment-badge {{ $order['paymentTone'] }}">{{ $order['paymentStatus'] }}</span></td>
                         <td class="orders-action-cell">
-                            @if ($order['hasPrescription'])
+                            @if ($order['canReviewPrescription'])
                                 <a class="order-action-button primary"
                                    href="{{ $orderUrl }}"
                                    data-order-link>
                                     Periksa Resep
                                 </a>
+                            @elseif ($order['canProcess'])
+                                <form method="post" action="{{ route('admin.orders.process', $order['id']) }}">
+                                    @csrf
+                                    <button class="order-action-button secondary" type="submit">Proses Kemas</button>
+                                </form>
                             @else
-                                <button class="order-action-button secondary"
-                                        type="button"
-                                        data-process-order="{{ $order['id'] }}">
-                                    Proses Kemas
-                                </button>
+                                <span class="order-free-label">{{ $order['statusLabel'] }}</span>
                             @endif
                         </td>
                     </tr>
@@ -52,5 +53,14 @@
             </tbody>
         </table>
     </div>
-    <p class="orders-feedback" id="orders-feedback" role="status" aria-live="polite" hidden></p>
+    @if (session('status'))
+        <p class="orders-feedback" role="status" aria-live="polite">{{ session('status') }}</p>
+    @endif
+    @if ($errors->any())
+        <div class="orders-feedback is-warning" role="alert">
+            @foreach ($errors->all() as $error)
+                <p>{{ $error }}</p>
+            @endforeach
+        </div>
+    @endif
 </section>
