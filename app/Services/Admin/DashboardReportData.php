@@ -2,7 +2,9 @@
 
 namespace App\Services\Admin;
 
-use DateTimeImmutable;
+use App\Models\Medicine;
+use App\Models\Order;
+use Carbon\CarbonImmutable;
 
 class DashboardReportData
 {
@@ -41,16 +43,38 @@ class DashboardReportData
      */
     public function forPeriod(mixed $month = null, mixed $year = null): array
     {
-        $mock = require resource_path('data/admin/dashboard.php');
-        [$monthNumber, $yearNumber] = $this->parsePeriod($month, $year, $mock['defaultMonth']);
+        [$monthNumber, $yearNumber] = $this->parsePeriod($month, $year);
+        $periodStart = CarbonImmutable::create($yearNumber, $monthNumber, 1)->startOfDay();
+        $periodEnd = $periodStart->endOfMonth();
         $selectedMonth = sprintf('%02d', $monthNumber);
         $selectedPeriod = sprintf('%04d-%02d', $yearNumber, $monthNumber);
         $selectedMonthLabel = self::MONTH_NAMES[$monthNumber - 1].' '.$yearNumber;
-        $overrides = $mock['periodOverrides'];
-        $periodOverrides = $overrides[$selectedPeriod] ?? [];
-        $periodData = array_merge($this->generatedMetrics($selectedPeriod), $periodOverrides);
-        $salesTrend = $this->salesTrend($selectedPeriod, (int) $periodData['revenue'], $overrides);
-        $recentActivities = $periodData['recentActivities'] ?? $this->generatedActivities($selectedPeriod);
+        $periodOrders = Order::query()
+            ->with('items')
+            ->whereBetween('placed_at', [$periodStart, $periodEnd])
+            ->orderByDesc('placed_at')
+            ->get();
+        $paidOrders = $periodOrders->filter(
+            static fn (Order $order): bool => $order->payment_status === 'paid'
+                && $order->status !== Order::STATUS_CANCELLED
+        );
+        $revenue = (int) $paidOrders->sum('total_amount');
+        $verificationCount = $periodOrders->filter(
+            static fn (Order $order): bool => in_array(
+                $order->prescription_status,
+                ['pending', 'resubmission_requested'],
+                true
+            ) && ! in_array($order->status, [Order::STATUS_COMPLETED, Order::STATUS_CANCELLED], true)
+        )->count();
+        $previousPeriodOrders = Order::query()
+            ->whereBetween('placed_at', [$periodStart->subMonth()->startOfMonth(), $periodStart->subMonth()->endOfMonth()])
+            ->count();
+        $orderChange = $previousPeriodOrders === 0
+            ? ($periodOrders->isEmpty() ? '0%' : 'Baru')
+            : sprintf(
+                '%+d%%',
+                (int) round(($periodOrders->count() - $previousPeriodOrders) / $previousPeriodOrders * 100)
+            );
         $availableMonths = [];
 
         foreach (self::MONTH_NAMES as $index => $monthName) {
@@ -58,10 +82,6 @@ class DashboardReportData
         }
 
         $availableYears = range(2026, 1999);
-        if ($yearNumber > 2026) {
-            $availableYears[] = $yearNumber;
-            rsort($availableYears);
-        }
 
         return [
             'selectedMonth' => $selectedMonth,
@@ -70,49 +90,51 @@ class DashboardReportData
             'selectedMonthLabel' => $selectedMonthLabel,
             'availableMonths' => $availableMonths,
             'availableYears' => $availableYears,
-            'verificationCount' => $periodData['verificationCount'],
+            'verificationCount' => $verificationCount,
             'activeAdminNav' => 'dashboard',
             'summaryCards' => [
                 [
-                    'label' => $selectedPeriod === $mock['defaultMonth']
-                        ? 'Pesanan Masuk Hari Ini'
+                    'label' => $selectedPeriod === CarbonImmutable::now()->format('Y-m')
+                        ? 'Pesanan Masuk Bulan Ini'
                         : 'Pesanan Masuk '.$selectedMonthLabel,
-                    'value' => (string) $periodData['orderCount'],
-                    'badge' => $periodData['orderChange'],
+                    'value' => (string) $periodOrders->count(),
+                    'badge' => $orderChange,
                     'tone' => 'success',
                     'icon' => 'bag',
                 ],
                 [
                     'label' => 'Perlu Verifikasi Resep',
-                    'value' => (string) $periodData['verificationCount'],
-                    'badge' => 'Butuh Tindakan',
+                    'value' => (string) $verificationCount,
+                    'badge' => $verificationCount > 0 ? 'Butuh Tindakan' : 'Tidak ada antrean',
                     'tone' => 'warning',
                     'icon' => 'clipboard',
                 ],
                 [
                     'label' => 'Status Sinkronisasi Stok',
-                    'value' => $periodData['syncStatus'],
-                    'detail' => number_format($periodData['skuCount'], 0, ',', '.').' SKU',
+                    'value' => 'Tersimpan',
+                    'detail' => number_format(Medicine::count(), 0, ',', '.').' SKU',
                     'tone' => 'success',
                     'icon' => 'refresh',
                 ],
                 [
-                    'label' => $selectedPeriod === $mock['defaultMonth']
-                        ? 'Total Penjualan Bulan Ini'
-                        : 'Total Penjualan '.$selectedMonthLabel,
-                    'value' => 'Rp '.number_format($periodData['revenue'], 0, ',', '.'),
+                    'label' => 'Total Penjualan '.$selectedMonthLabel,
+                    'value' => 'Rp '.number_format($revenue, 0, ',', '.'),
                     'tone' => 'success',
                     'icon' => 'chart',
                 ],
             ],
-            'salesTrend' => $salesTrend,
-            'recentActivities' => $recentActivities,
+            'salesTrend' => $this->salesTrend($periodStart),
+            'recentActivities' => $periodOrders
+                ->take(5)
+                ->map(fn (Order $order): array => $this->formatActivity($order))
+                ->values()
+                ->all(),
             'metrics' => [
-                'orderCount' => $periodData['orderCount'],
-                'verificationCount' => $periodData['verificationCount'],
-                'syncStatus' => $periodData['syncStatus'],
-                'skuCount' => $periodData['skuCount'],
-                'revenue' => $periodData['revenue'],
+                'orderCount' => $periodOrders->count(),
+                'verificationCount' => $verificationCount,
+                'syncStatus' => 'Tersimpan',
+                'skuCount' => Medicine::count(),
+                'revenue' => $revenue,
             ],
         ];
     }
@@ -120,12 +142,10 @@ class DashboardReportData
     /**
      * @return array{0: int, 1: int}
      */
-    private function parsePeriod(mixed $month, mixed $year, string $defaultPeriod): array
+    private function parsePeriod(mixed $month, mixed $year): array
     {
         if ($month === null && $year === null) {
-            [$defaultYear, $defaultMonth] = array_map('intval', explode('-', $defaultPeriod));
-
-            return [$defaultMonth, $defaultYear];
+            return [12, 2026];
         }
 
         if ($year === null && is_string($month) && preg_match('/^(\d{4})-(\d{2})$/', $month, $matches)) {
@@ -147,150 +167,116 @@ class DashboardReportData
         $monthNumber = (int) $month;
         $yearNumber = (int) $year;
 
-        abort_unless($monthNumber >= 1 && $monthNumber <= 12 && $yearNumber >= 1999 && $yearNumber <= 2030, 404);
+        abort_unless($monthNumber >= 1 && $monthNumber <= 12 && $yearNumber >= 1999 && $yearNumber <= 2026, 404);
 
         return [$monthNumber, $yearNumber];
     }
 
     /**
-     * @return array{orderCount: int, orderChange: string, verificationCount: int, syncStatus: string, skuCount: int, revenue: int}
-     */
-    private function generatedMetrics(string $period): array
-    {
-        $seed = $this->seed($period);
-        $change = ($seed % 19) - 4;
-
-        return [
-            'orderCount' => 18 + ($seed % 28),
-            'orderChange' => ($change > 0 ? '+' : '').$change.'%',
-            'verificationCount' => 1 + ($seed % 7),
-            'syncStatus' => 'Tersinkron',
-            'skuCount' => 1180 + ($seed % 71),
-            'revenue' => $this->generatedRevenue($period),
-        ];
-    }
-
-    /**
-     * @param  array<string, array<string, mixed>>  $overrides
      * @return list<array<string, int|float|string|bool>>
      */
-    private function salesTrend(string $selectedPeriod, int $selectedRevenue, array $overrides): array
+    private function salesTrend(CarbonImmutable $periodStart): array
     {
-        [$year, $month] = array_map('intval', explode('-', $selectedPeriod));
-        $selectedDate = new DateTimeImmutable(sprintf('%04d-%02d-01', $year, $month));
-        $periods = [];
+        $trendStart = $periodStart->subMonths(5)->startOfMonth();
+        $trendEnd = $periodStart->endOfMonth();
+        $ordersByPeriod = Order::query()
+            ->with('items')
+            ->where('payment_status', 'paid')
+            ->where('status', '!=', Order::STATUS_CANCELLED)
+            ->whereBetween('placed_at', [$trendStart, $trendEnd])
+            ->get()
+            ->groupBy(static fn (Order $order): string => $order->placed_at->format('Y-m'));
+        $points = [];
 
         for ($offset = 5; $offset >= 0; $offset--) {
-            $date = $selectedDate->modify('-'.$offset.' months');
-            $dateYear = (int) $date->format('Y');
-            if ($dateYear < 1999) {
+            $date = $periodStart->subMonths($offset);
+            if ($date->year < 1999) {
                 continue;
             }
 
             $period = $date->format('Y-m');
-            $revenue = $period === $selectedPeriod
-                ? $selectedRevenue
-                : (int) ($overrides[$period]['revenue'] ?? $this->generatedRevenue($period));
-            $seed = $this->seed($period);
-            $freeShare = 55 + ($seed % 16);
-            $free = intdiv($revenue * $freeShare, 100000) * 1000;
+            $paidOrders = $ordersByPeriod->get($period, collect());
+            $free = (int) $paidOrders->sum(
+                static fn (Order $order): int => (int) $order->items
+                    ->where('medicine_type', Medicine::TYPE_OTC)
+                    ->sum('subtotal')
+            );
+            $prescription = (int) $paidOrders->sum(
+                static fn (Order $order): int => (int) $order->items
+                    ->where('medicine_type', Medicine::TYPE_PRESCRIPTION)
+                    ->sum('subtotal')
+            );
+            $total = $free + $prescription;
 
-            $periods[] = [
+            $points[] = [
                 'period' => $period,
-                'month' => self::MONTH_ABBREVIATIONS[(int) $date->format('n') - 1],
-                'label' => self::MONTH_NAMES[(int) $date->format('n') - 1].' '.$dateYear,
-                'year' => $dateYear,
+                'month' => self::MONTH_ABBREVIATIONS[$date->month - 1],
+                'label' => self::MONTH_NAMES[$date->month - 1].' '.$date->year,
+                'year' => $date->year,
                 'free' => $free,
-                'prescription' => $revenue - $free,
-                'total' => $revenue,
-                'isSelected' => $period === $selectedPeriod,
+                'prescription' => $prescription,
+                'total' => $total,
+                'isSelected' => $period === $periodStart->format('Y-m'),
             ];
         }
 
-        $maximum = max(array_map(
+        $maximum = max(1, max(array_map(
             static fn (array $point): int => max($point['free'], $point['prescription']),
-            $periods
-        ));
+            $points
+        )));
 
-        foreach ($periods as &$point) {
+        foreach ($points as &$point) {
             $point['freeHeight'] = round($point['free'] / $maximum * 100, 1);
             $point['prescriptionHeight'] = round($point['prescription'] / $maximum * 100, 1);
-            $point['freeDisplay'] = $this->formatMillions($point['free']);
-            $point['prescriptionDisplay'] = $this->formatMillions($point['prescription']);
+            $point['freeDisplay'] = $this->formatRevenueDisplay($point['free']);
+            $point['prescriptionDisplay'] = $this->formatRevenueDisplay($point['prescription']);
         }
         unset($point);
 
-        return $periods;
+        return $points;
     }
 
     /**
-     * @return list<array<string, string>>
+     * @return array<string, string>
      */
-    private function generatedActivities(string $period): array
+    private function formatActivity(Order $order): array
     {
-        [$year, $month] = array_map('intval', explode('-', $period));
-        $seed = $this->seed($period);
-        $customers = ['Rina Kartika', 'Dimas Pratama', 'Nadia Putri', 'Agus Setiawan', 'Maya Safitri'];
-        $medicines = [
-            'Vitamin C 1000 mg',
-            'Paracetamol 500 mg',
-            'Amoxicillin 500 mg (Resep)',
-            'Sirup Batuk Herbal',
-            'Azithromycin 500 mg (Resep)',
-        ];
-        $statuses = [
-            ['Dibayar', 'success'],
-            ['Diproses', 'info'],
-            ['Verifikasi', 'warning'],
-        ];
-        $amounts = [12000, 37500, 48000, 58000, 64000];
-        $day = (new DateTimeImmutable(sprintf('%04d-%02d-01', $year, $month)))
-            ->modify('last day of this month')
-            ->format('d');
-        $lastOrderId = 1000 + (($year - 1999) * 12 + $month) * 3;
-        $activities = [];
+        $status = match ($order->status) {
+            Order::STATUS_COMPLETED => ['Selesai', 'success'],
+            Order::STATUS_CANCELLED => ['Dibatalkan', 'warning'],
+            default => match (true) {
+                $order->prescription_status === 'pending',
+                $order->prescription_status === 'resubmission_requested',
+                $order->payment_status === 'pending_verification' => ['Verifikasi', 'warning'],
+                $order->pickup_status === 'ready' => ['Siap Diambil', 'info'],
+                $order->payment_status === 'paid' => ['Diproses', 'info'],
+                default => ['Menunggu Pembayaran', 'warning'],
+            },
+        };
+        $items = $order->items
+            ->map(static fn ($item): string => $item->quantity.'x '.$item->medicine_name)
+            ->implode(' + ');
 
-        for ($index = 0; $index < 3; $index++) {
-            $customerIndex = ($seed + $index) % count($customers);
-            $medicineIndex = ($seed + $index * 2) % count($medicines);
-            [$status, $tone] = $statuses[($seed + $index) % count($statuses)];
-            $amount = $amounts[($seed + $index) % count($amounts)];
-            $hour = 20 - $index;
-            $minute = ($seed + $index * 11) % 60;
+        return [
+            'id' => '#'.$order->code,
+            'customer' => $order->recipient_name,
+            'item' => $items,
+            'amount' => 'Rp '.number_format($order->total_amount, 0, ',', '.'),
+            'status' => $status[0],
+            'tone' => $status[1],
+            'date' => $order->placed_at?->format('d M Y, H.i') ?? '-',
+        ];
+    }
 
-            $activities[] = [
-                'id' => '#AKS-'.($lastOrderId - $index),
-                'customer' => $customers[$customerIndex],
-                'item' => $medicines[$medicineIndex],
-                'amount' => 'Rp '.number_format($amount, 0, ',', '.'),
-                'status' => $status,
-                'tone' => $tone,
-                'date' => sprintf('%02d %s %04d, %02d.%02d', $day, self::MONTH_ABBREVIATIONS[$month - 1], $year, $hour, $minute),
-            ];
+    private function formatRevenueDisplay(int $amount): string
+    {
+        if ($amount < 1_000_000) {
+            return 'Rp '.number_format($amount, 0, ',', '.');
         }
 
-        return $activities;
-    }
-
-    private function generatedRevenue(string $period): int
-    {
-        [$year, $month] = array_map('intval', explode('-', $period));
-        $yearBaseline = 5_000_000 + ($year - 1999) * 1_450_000;
-        $monthlyVariation = ($this->seed($period) % 7001) * 1000;
-        $seasonalVariation = ($month * 379 % 1200) * 1000;
-
-        return $yearBaseline + $monthlyVariation + $seasonalVariation;
-    }
-
-    private function seed(string $value): int
-    {
-        return (int) sprintf('%u', crc32($value));
-    }
-
-    private function formatMillions(int $amount): string
-    {
         $formatted = number_format($amount / 1_000_000, 1, ',', '.');
+        $formatted = preg_replace('/,0$/', '', $formatted) ?? $formatted;
 
-        return preg_replace('/,0$/', '', $formatted) ?? $formatted;
+        return 'Rp '.$formatted.' jt';
     }
 }

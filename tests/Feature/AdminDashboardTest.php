@@ -2,14 +2,23 @@
 
 namespace Tests\Feature;
 
+use App\Models\Order;
 use App\Models\User;
 use App\Services\Admin\DashboardReportData;
+use Database\Seeders\PharmacyDomainSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class AdminDashboardTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(PharmacyDomainSeeder::class);
+    }
 
     public function test_admin_can_open_the_dashboard(): void
     {
@@ -19,14 +28,15 @@ class AdminDashboardTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Dashboard Penjualan');
-        $response->assertSee('Rp 48.750.000');
+        $response->assertSee('Rp 61.500');
         $response->assertSee('Bulan');
         $response->assertSee('Tahun');
         $response->assertSee('Januari');
         $response->assertSee('1999');
         $response->assertSee(route('admin.dashboard.report', ['month' => '12', 'year' => '2026']));
         $response->assertSee('Aktivitas Terbaru');
-        $response->assertSee('#AKS-2410');
+        $response->assertSee('#AKS-202612-0007');
+        $response->assertSee('<strong class="activity-order-id">#AKS-202612-0007</strong>', false);
         $response->assertSee(route('admin.orders'));
     }
 
@@ -38,11 +48,10 @@ class AdminDashboardTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('November 2026');
-        $response->assertSee('Rp 42.300.000');
+        $response->assertSee('Rp 0');
         $response->assertSee('option value="11" selected', false);
         $response->assertSee('option value="2026" selected', false);
-        $response->assertSee('#AKS-2389');
-        $response->assertDontSee('#AKS-2410');
+        $response->assertDontSee('#AKS-202612-0007');
     }
 
     public function test_dashboard_generates_deterministic_and_consistent_data_from_1999(): void
@@ -61,13 +70,62 @@ class AdminDashboardTest extends TestCase
 
         $defaultPeriod = $reportData->forPeriod('12', '2026');
         $defaultTrend = $defaultPeriod['salesTrend'][count($defaultPeriod['salesTrend']) - 1];
-        $this->assertSame(48_750_000, $defaultPeriod['metrics']['revenue']);
+        $this->assertSame(61_500, $defaultPeriod['metrics']['revenue']);
         $this->assertSame($defaultPeriod['metrics']['revenue'], $defaultTrend['total']);
         $this->assertSame($defaultPeriod['metrics']['revenue'], $defaultTrend['free'] + $defaultTrend['prescription']);
 
-        $future = $reportData->forPeriod('12', '2030');
-        $this->assertSame('2030-12', $future['selectedPeriod']);
-        $this->assertSame($future['metrics']['revenue'], $future['salesTrend'][count($future['salesTrend']) - 1]['total']);
+        $lastSupportedPeriod = $reportData->forPeriod('12', '2026');
+        $this->assertSame('2026-12', $lastSupportedPeriod['selectedPeriod']);
+    }
+
+    public function test_chart_uses_full_rupiah_below_one_million_and_omits_zero_value_tooltips(): void
+    {
+        $report = app(DashboardReportData::class)->forPeriod('12', '2026');
+        $selectedPoint = $report['salesTrend'][count($report['salesTrend']) - 1];
+        $chart = view('admin.components.sales-chart', [
+            'salesTrend' => $report['salesTrend'],
+            'selectedMonthLabel' => $report['selectedMonthLabel'],
+        ])->render();
+
+        $this->assertSame('Rp 61.500', $selectedPoint['freeDisplay']);
+        $this->assertSame('Rp 0', $selectedPoint['prescriptionDisplay']);
+        $this->assertSame(1, substr_count($chart, 'class="chart-tooltip"'));
+        $this->assertStringContainsString('Obat Bebas: <b>Rp 61.500</b>', $chart);
+        $this->assertStringNotContainsString('Obat Resep: <b>Rp 0</b>', $chart);
+    }
+
+    public function test_dashboard_report_pdf_uses_current_database_revenue_for_the_selected_period(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $order = Order::where('code', 'AKS-202612-0007')->firstOrFail();
+        $order->items()->firstOrFail()->update(['subtotal' => 1_250_000]);
+        $order->update(['total_amount' => 1_250_000]);
+
+        $report = app(DashboardReportData::class)->forPeriod('12', '2026');
+        $html = view('admin.reports.monthly', $report)->render();
+        $response = $this->actingAs($admin)->get(route('admin.dashboard.report', [
+            'month' => '12',
+            'year' => '2026',
+        ]));
+
+        $this->assertSame(1_299_500, $report['metrics']['revenue']);
+        $this->assertStringContainsString('Periode: Desember 2026', $html);
+        $this->assertStringContainsString('Rp 1.299.500', $html);
+        $response->assertOk();
+        $response->assertHeader('content-type', 'application/pdf');
+        $response->assertHeader('content-disposition', 'attachment; filename=laporan-penjualan-apotek-2026-12.pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+    }
+
+    public function test_chart_uses_million_scale_for_values_at_or_above_one_million(): void
+    {
+        $order = Order::where('code', 'AKS-202612-0007')->firstOrFail();
+        $order->items()->firstOrFail()->update(['subtotal' => 1_250_000]);
+
+        $report = app(DashboardReportData::class)->forPeriod('12', '2026');
+        $selectedPoint = $report['salesTrend'][count($report['salesTrend']) - 1];
+
+        $this->assertSame('Rp 1,3 jt', $selectedPoint['freeDisplay']);
     }
 
     public function test_dashboard_rejects_months_and_years_outside_supported_range(): void
@@ -79,6 +137,10 @@ class AdminDashboardTest extends TestCase
         $response->assertNotFound();
 
         $response = $this->actingAs($admin)->get(route('admin.dashboard', ['month' => '12', 'year' => '2031']));
+
+        $response->assertNotFound();
+
+        $response = $this->actingAs($admin)->get(route('admin.dashboard', ['month' => '12', 'year' => '2027']));
 
         $response->assertNotFound();
     }
@@ -115,6 +177,39 @@ class AdminDashboardTest extends TestCase
         $customer = User::factory()->create(['role' => 'pelanggan']);
 
         $response = $this->actingAs($customer)->get(route('admin.dashboard'));
+
+        $response->assertForbidden();
+    }
+
+    public function test_admin_can_open_the_medicine_inventory_and_pharmacy_profile_page(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $response = $this->actingAs($admin)->get(route('admin.medicine-profile'));
+
+        $response->assertOk();
+        $response->assertSee('Kelola Data Obat & Profil Apotek');
+        $response->assertSee('Daftar Inventaris Obat');
+        $response->assertSee('Paracetamol 500 mg');
+        $response->assertSee('Amoxicillin 500 mg');
+        $response->assertSee('Ibuprofen 400 mg');
+        $response->assertSee('Pengaturan Informasi Profil Apotek');
+        $response->assertSee('Nomor WhatsApp Farmasi');
+        $response->assertSee('id="pharmacy-profile"', false);
+        $response->assertSee('id="pharmacy-profile-form"', false);
+        $response->assertSee('Simpan Perubahan Profil');
+        $response->assertSee('id="profile-feedback"', false);
+        $response->assertSee('id="medicine-feedback"', false);
+        $response->assertSee(route('admin.medicine-profile').'#medicine-inventory');
+        $response->assertSee(route('admin.medicine-profile').'#pharmacy-profile');
+        $response->assertSee('inventory-nav-active');
+    }
+
+    public function test_non_admin_cannot_open_the_medicine_inventory_and_pharmacy_profile_page(): void
+    {
+        $customer = User::factory()->create(['role' => 'pelanggan']);
+
+        $response = $this->actingAs($customer)->get(route('admin.medicine-profile'));
 
         $response->assertForbidden();
     }

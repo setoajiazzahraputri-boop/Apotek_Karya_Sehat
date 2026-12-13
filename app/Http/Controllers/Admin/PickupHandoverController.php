@@ -1,0 +1,230 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Order;
+use App\Models\PharmacyProfile;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+class PickupHandoverController extends Controller
+{
+    private const CHECKLIST_ITEMS = [
+        'order-code',
+        'recipient-identity',
+        'usage-instructions',
+    ];
+
+    public function index(Request $request): View
+    {
+        $this->ensureAdmin($request);
+        $selectedStatus = $request->query('status', 'ready');
+        abort_unless(is_string($selectedStatus) && in_array($selectedStatus, ['ready', 'preparing', 'completed'], true), 404);
+
+        $profileName = PharmacyProfile::query()->active()->value('name') ?? 'Apotek Karya Sehat';
+        $orders = Order::query()
+            ->with('items')
+            ->where(function ($query): void {
+                $query->where(function ($ready): void {
+                    $ready->where('status', Order::STATUS_READY_FOR_PICKUP)
+                        ->where('pickup_status', 'ready');
+                })->orWhere(function ($completed): void {
+                    $completed->where('status', Order::STATUS_COMPLETED)
+                        ->where('pickup_status', 'completed');
+                })->orWhere(function ($preparing): void {
+                    $preparing->where('status', Order::STATUS_PROCESSING)
+                        ->where('pickup_status', 'not_ready');
+                });
+            })
+            ->orderByDesc('ready_for_pickup_at')
+            ->orderByDesc('placed_at')
+            ->get()
+            ->map(fn (Order $order): array => $this->presentOrder($order, $profileName))
+            ->all();
+        $filteredOrders = array_values(array_filter(
+            $orders,
+            static fn (array $order): bool => $order['status'] === $selectedStatus
+        ));
+        $selectedId = $request->query('order');
+        $selectedOrder = collect($filteredOrders)->firstWhere('id', $selectedId)
+            ?? collect($filteredOrders)->first()
+            ?? collect($orders)->firstWhere('id', $selectedId);
+
+        return view('admin.pickup-handover.index', [
+            'orders' => $filteredOrders,
+            'selectedOrder' => $selectedOrder,
+            'selectedStatus' => $selectedStatus,
+            'filterCounts' => [
+                'ready' => count(array_filter($orders, static fn (array $order): bool => $order['status'] === 'ready')),
+                'preparing' => count(array_filter($orders, static fn (array $order): bool => $order['status'] === 'preparing')),
+                'completed' => count(array_filter($orders, static fn (array $order): bool => $order['status'] === 'completed')),
+            ],
+            'metrics' => [
+                'preparing' => Order::query()
+                    ->where('status', Order::STATUS_PROCESSING)
+                    ->where('pickup_status', 'not_ready')
+                    ->count(),
+                'ready' => Order::query()
+                    ->where('status', Order::STATUS_READY_FOR_PICKUP)
+                    ->where('pickup_status', 'ready')
+                    ->count(),
+                'completedToday' => Order::query()
+                    ->where('status', Order::STATUS_COMPLETED)
+                    ->where('pickup_status', 'completed')
+                    ->whereDate('picked_up_at', today())
+                    ->count(),
+            ],
+            'activeAdminNav' => 'pickup-handover',
+        ]);
+    }
+
+    public function complete(Request $request, string $code): RedirectResponse
+    {
+        $this->ensureAdmin($request);
+        $validated = $request->validate([
+            'checks' => ['required', 'array'],
+            'checks.*' => ['required', 'in:'.implode(',', self::CHECKLIST_ITEMS)],
+        ]);
+        abort_unless(array_diff(self::CHECKLIST_ITEMS, $validated['checks']) === [], 422);
+
+        DB::transaction(function () use ($code): void {
+            $order = Order::query()->where('code', $code)->lockForUpdate()->firstOrFail();
+            abort_unless(
+                $order->status !== Order::STATUS_CANCELLED
+                    && $order->status === Order::STATUS_READY_FOR_PICKUP
+                    && $order->pickup_status === 'ready'
+                    && $order->payment_status === 'paid'
+                    && in_array($order->prescription_status, ['not_required', 'approved'], true),
+                409
+            );
+
+            $order->update([
+                'status' => Order::STATUS_COMPLETED,
+                'pickup_status' => 'completed',
+                'picked_up_at' => now(),
+                'picked_up_by' => $order->recipient_name,
+            ]);
+        });
+
+        return redirect()
+            ->route('admin.pickup-handover', ['status' => 'completed', 'order' => $code])
+            ->with('status', 'Serah terima dan waktu pengambilan berhasil disimpan.');
+    }
+
+    public function markReady(Request $request, string $code): RedirectResponse
+    {
+        $this->ensureAdmin($request);
+
+        DB::transaction(function () use ($code): void {
+            $order = Order::query()->where('code', $code)->lockForUpdate()->firstOrFail();
+            abort_unless(
+                $order->status === Order::STATUS_PROCESSING
+                    && $order->pickup_status === 'not_ready'
+                    && $order->payment_status === 'paid'
+                    && in_array($order->prescription_status, ['not_required', 'approved'], true),
+                409
+            );
+
+            $order->update([
+                'status' => Order::STATUS_READY_FOR_PICKUP,
+                'pickup_status' => 'ready',
+                'ready_for_pickup_at' => now(),
+            ]);
+        });
+
+        return redirect()
+            ->route('admin.pickup-handover', ['status' => 'ready', 'order' => $code])
+            ->with('status', 'Pesanan berhasil ditandai siap diambil.');
+    }
+
+    public function recordReminder(Request $request, string $code): RedirectResponse
+    {
+        $this->ensureAdmin($request);
+
+        DB::transaction(function () use ($request, $code): void {
+            $order = Order::query()->where('code', $code)->lockForUpdate()->firstOrFail();
+            abort_unless(
+                $order->pickup_status === 'ready'
+                    && $order->status === Order::STATUS_READY_FOR_PICKUP
+                    && $order->payment_status === 'paid'
+                    && in_array($order->prescription_status, ['not_required', 'approved'], true)
+                    && ! in_array($order->status, [Order::STATUS_COMPLETED, Order::STATUS_CANCELLED], true),
+                409
+            );
+
+            $order->update([
+                'reminder_requested_at' => now(),
+                'reminder_requested_by' => $request->user()->id,
+            ]);
+        });
+
+        return redirect()
+            ->route('admin.pickup-handover', ['status' => 'ready', 'order' => $code])
+            ->with('status', 'Permintaan pengingat tercatat. WhatsApp belum terhubung dan tidak ada pesan yang dikirim.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function presentOrder(Order $order, string $profileName): array
+    {
+        $pickupTime = $order->status === Order::STATUS_COMPLETED
+            ? $order->picked_up_at
+            : $order->ready_for_pickup_at;
+        $status = match ($order->status) {
+            Order::STATUS_COMPLETED => 'completed',
+            Order::STATUS_READY_FOR_PICKUP => 'ready',
+            default => 'preparing',
+        };
+        $prescriptionStatus = [
+            'not_required' => 'Tidak memerlukan resep',
+            'pending' => 'Menunggu verifikasi',
+            'approved' => 'Terverifikasi APJ',
+            'rejected' => 'Resep ditolak',
+            'resubmission_requested' => 'Menunggu unggah ulang',
+        ][$order->prescription_status] ?? $order->prescription_status;
+        $paymentStatus = [
+            'unpaid' => 'Belum dibayar',
+            'pending_verification' => 'Menunggu verifikasi',
+            'paid' => 'Lunas (Rp '.number_format($order->total_amount, 0, ',', '.').')',
+            'rejected' => 'Pembayaran ditolak',
+            'refunded' => 'Dikembalikan',
+        ][$order->payment_status] ?? $order->payment_status;
+        $items = $order->items
+            ->map(static fn ($item): string => $item->medicine_name.' ('.$item->quantity.' '.$item->unit.')')
+            ->implode(', ');
+
+        return [
+            'id' => $order->code,
+            'recipient' => $order->recipient_name,
+            'phone' => $order->recipient_phone ?? '-',
+            'items' => $items,
+            'schedule' => $pickupTime
+                ? $pickupTime->format('d M Y, H.i').' WIB'
+                : 'Belum dijadwalkan',
+            'status' => $status,
+            'paymentStatus' => $paymentStatus,
+            'prescriptionStatus' => $prescriptionStatus,
+            'location' => 'Loket resep '.$profileName,
+            'pickupNote' => $order->notes ?? $order->rejection_reason ?? 'Tidak ada catatan khusus.',
+            'canMarkReady' => $status === 'preparing'
+                && $order->pickup_status === 'not_ready'
+                && $order->payment_status === 'paid'
+                && in_array($order->prescription_status, ['not_required', 'approved'], true),
+            'canComplete' => $status === 'ready'
+                && $order->status === Order::STATUS_READY_FOR_PICKUP
+                && $order->payment_status === 'paid'
+                && in_array($order->prescription_status, ['not_required', 'approved'], true),
+            'reminderRequestedAt' => $order->reminder_requested_at?->format('d M Y, H.i'),
+            'completed' => $status === 'completed',
+        ];
+    }
+
+    private function ensureAdmin(Request $request): void
+    {
+        abort_unless($request->user()?->role === 'admin', 403);
+    }
+}

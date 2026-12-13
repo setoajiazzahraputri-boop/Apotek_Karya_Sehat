@@ -105,7 +105,7 @@
         </tbody>
     </table>
 
-    <p class="report-note">Total penjualan pada ringkasan adalah total bulan terpilih dan nilainya sama dengan kolom Total pada baris yang disorot. Aktivitas pesanan merupakan sampel terbaru, bukan penjumlahan seluruh transaksi. Laporan ini menggunakan data mock dan perlu dihubungkan ke database/API.</p>
+    <p class="report-note">Total penjualan pada ringkasan adalah total bulan terpilih. Aktivitas pesanan merupakan sampel terbaru, bukan penjumlahan seluruh transaksi. Laporan ini dibuat dari data pesanan yang tersimpan.</p>
 </main>
 </body>
 </html>
