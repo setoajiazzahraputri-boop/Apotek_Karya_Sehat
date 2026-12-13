@@ -2,7 +2,11 @@
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DashboardReportController;
+use App\Http\Controllers\Admin\MedicineProfileController;
+use App\Http\Controllers\Admin\OrderReportController;
 use App\Http\Controllers\Admin\OrdersController;
+use App\Http\Controllers\Admin\PaymentVerificationController;
+use App\Http\Controllers\Admin\PickupHandoverController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\RegistrationController;
@@ -29,4 +33,23 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/laporan', [DashboardReportController::class, 'download'])->name('dashboard.report');
     Route::get('/pesanan', [OrdersController::class, 'index'])->name('orders');
+    Route::post('/pesanan/{code}/proses', [OrdersController::class, 'process'])->name('orders.process');
+    Route::post('/pesanan/{code}/batal', [OrdersController::class, 'cancel'])->name('orders.cancel');
+    Route::post('/pesanan/{code}/resep/setujui', [OrdersController::class, 'approvePrescription'])->name('orders.prescription.approve');
+    Route::post('/pesanan/{code}/resep/minta-unggah-ulang', [OrdersController::class, 'requestPrescriptionUpload'])->name('orders.prescription.request-upload');
+    Route::get('/pesanan/{code}/resep/{prescription}/lampiran', [OrdersController::class, 'prescriptionAttachment'])->name('orders.prescription.attachment');
+    Route::get('/verifikasi-pembayaran', [PaymentVerificationController::class, 'index'])->name('payment-verification');
+    Route::post('/verifikasi-pembayaran/{payment}/review', [PaymentVerificationController::class, 'review'])->name('payment-verification.review');
+    Route::get('/verifikasi-pembayaran/{payment}/bukti', [PaymentVerificationController::class, 'evidence'])->name('payment-verification.evidence');
+    Route::get('/serah-terima', [PickupHandoverController::class, 'index'])->name('pickup-handover');
+    Route::post('/serah-terima/{code}/siap-diambil', [PickupHandoverController::class, 'markReady'])->name('pickup-handover.ready');
+    Route::post('/serah-terima/{code}/selesaikan', [PickupHandoverController::class, 'complete'])->name('pickup-handover.complete');
+    Route::post('/serah-terima/{code}/pengingat', [PickupHandoverController::class, 'recordReminder'])->name('pickup-handover.reminder');
+    Route::get('/obat-profil', [MedicineProfileController::class, 'index'])->name('medicine-profile');
+    Route::post('/obat-profil/medicines', [MedicineProfileController::class, 'storeMedicine'])->name('medicine-profile.medicines.store');
+    Route::patch('/obat-profil/medicines/{sku}', [MedicineProfileController::class, 'updateMedicine'])->name('medicine-profile.medicines.update');
+    Route::delete('/obat-profil/medicines/{sku}', [MedicineProfileController::class, 'destroyMedicine'])->name('medicine-profile.medicines.destroy');
+    Route::put('/obat-profil/profile', [MedicineProfileController::class, 'updateProfile'])->name('medicine-profile.profile.update');
+    Route::get('/laporan-pesanan', [OrderReportController::class, 'index'])->name('order-reports');
+    Route::get('/laporan-pesanan/pdf', [OrderReportController::class, 'download'])->name('order-reports.pdf');
 });

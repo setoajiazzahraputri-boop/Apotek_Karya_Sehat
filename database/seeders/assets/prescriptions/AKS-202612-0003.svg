@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+  <rect width="640" height="420" fill="#f3f5f2"/>
+  <rect x="110" y="24" width="420" height="372" rx="8" fill="#fff" stroke="#b8c5bb"/>
+  <text x="140" y="66" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#185d34">DOKUMEN RESEP DEMO</text>
+  <text x="140" y="93" font-family="Arial,sans-serif" font-size="13" fill="#526157">AKS-202612-0003 · Nadia Permata</text>
+  <path d="M140 112h360" stroke="#d7dfd9"/>
+  <text x="140" y="152" font-family="Arial,sans-serif" font-size="14" fill="#334239">Contoh lampiran untuk uji integrasi.</text>
+  <text x="140" y="181" font-family="Arial,sans-serif" font-size="13" fill="#526157">Bukan resep asli dan tidak boleh digunakan</text>
+  <text x="140" y="202" font-family="Arial,sans-serif" font-size="13" fill="#526157">untuk pelayanan kefarmasian.</text>
+  <rect x="140" y="250" width="250" height="36" rx="18" fill="#fff3db"/>
+  <text x="158" y="273" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#986000">DATA DEMO / TESTING</text>
+</svg>

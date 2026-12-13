@@ -4,7 +4,10 @@
         @foreach ($activities as $activity)
             <article class="activity-item">
                 <div class="activity-copy">
-                    <strong>{{ $activity['id'] }} • {{ $activity['customer'] }}</strong>
+                    <div class="activity-heading">
+                        <strong class="activity-order-id">{{ $activity['id'] }}</strong>
+                        <span class="activity-customer">• {{ $activity['customer'] }}</span>
+                    </div>
                     <span>{{ $activity['item'] }}</span>
                     <small>{{ $activity['amount'] }}</small>
                 </div>
