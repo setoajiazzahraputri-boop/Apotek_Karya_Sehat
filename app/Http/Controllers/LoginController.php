@@ -34,13 +34,23 @@ class LoginController extends Controller
 
         $request->session()->regenerate();
 
-        $dashboardRoute = match (Auth::user()->role) {
+        $user = Auth::user();
+        $isAdmin = $user?->role === 'admin';
+        $dashboardRoute = match ($user?->role) {
             'admin' => 'admin.dashboard',
             default => 'pelanggan.dashboard',
         };
 
-        return redirect()->intended(
-            Route::has($dashboardRoute) ? route($dashboardRoute) : route('home')
-        );
+        $fallbackUrl = Route::has($dashboardRoute) ? route($dashboardRoute) : route('home');
+        $intendedPath = parse_url((string) $request->session()->get('url.intended'), PHP_URL_PATH);
+
+        if (! $isAdmin && (
+            $intendedPath === '/admin'
+            || (is_string($intendedPath) && str_starts_with($intendedPath, '/admin/'))
+        )) {
+            $request->session()->forget('url.intended');
+        }
+
+        return redirect()->intended($fallbackUrl);
     }
 }
