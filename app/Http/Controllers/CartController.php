@@ -56,6 +56,51 @@ class CartController extends Controller
         ];
         $request->session()->put('cart', $cart);
 
-        return $redirect->with('success', $medicine['name'] . ' berhasil ditambahkan ke keranjang.');
+        return redirect()->route('cartpembayaran.index')
+            ->with('success', $medicine['name'] . ' berhasil ditambahkan ke keranjang.');
+    }
+
+    public function updateQuantity(Request $request, string $slug, MedicineCatalog $catalog): RedirectResponse
+    {
+        $validated = $request->validate([
+            'action' => ['required', 'in:increase,decrease'],
+        ]);
+        $cart = $request->session()->get('cart', []);
+
+        if (! is_array($cart) || ! isset($cart[$slug]) || ! is_array($cart[$slug])) {
+            return redirect()->route('cartpembayaran.index')
+                ->withErrors(['cart' => 'Item tidak ditemukan di keranjang.']);
+        }
+
+        $quantity = max(0, (int) ($cart[$slug]['qty'] ?? 0));
+
+        if ($validated['action'] === 'decrease') {
+            $quantity -= 1;
+
+            if ($quantity === 0) {
+                unset($cart[$slug]);
+            } else {
+                $cart[$slug]['qty'] = $quantity;
+            }
+        } else {
+            $medicine = $catalog->findBySlug($slug);
+
+            if ($medicine === null) {
+                return redirect()->route('cartpembayaran.index')
+                    ->withErrors(['cart' => 'Obat tidak ditemukan di katalog.']);
+            }
+
+            if ($quantity >= $medicine['stock']) {
+                return redirect()->route('cartpembayaran.index')
+                    ->withErrors(['qty' => 'Jumlah pesanan sudah mencapai stok tersedia.']);
+            }
+
+            $cart[$slug]['qty'] = $quantity + 1;
+        }
+
+        $request->session()->put('cart', $cart);
+
+        return redirect()->route('cartpembayaran.index')
+            ->with('success', 'Jumlah item keranjang berhasil diperbarui.');
     }
 }

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 // use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
@@ -269,7 +271,7 @@ class ExampleTest extends TestCase
             'slug' => 'amoxicillin-500-mg',
             'qty' => 2,
         ])
-            ->assertRedirect(route('obat.detail', ['slug' => 'amoxicillin-500-mg', 'qty' => 2]))
+            ->assertRedirect(route('cartpembayaran.index'))
             ->assertSessionHas('cart.amoxicillin-500-mg', [
                 'slug' => 'amoxicillin-500-mg',
                 'name' => 'Amoxicillin 500 mg / Strip',
@@ -279,10 +281,271 @@ class ExampleTest extends TestCase
             ])
             ->assertSessionHas('success', 'Amoxicillin 500 mg / Strip berhasil ditambahkan ke keranjang.');
 
-        $this->get('/obat/amoxicillin-500-mg?qty=2')
+        $this->get(route('cartpembayaran.index'))
             ->assertOk()
-            ->assertSee('detail-alert-success', false)
-            ->assertSee('Amoxicillin 500 mg / Strip berhasil ditambahkan ke keranjang.');
+            ->assertSee('alert-success', false)
+            ->assertSee('Amoxicillin 500 mg / Strip')
+            ->assertSee(asset('images/apotek/landing-amoxicillin.png'), false);
+    }
+
+    public function test_cart_route_redirects_to_cart_payment_page_with_order_summary(): void
+    {
+        $this->withSession([
+            'cart' => [
+                'amoxicillin-500-mg' => [
+                    'slug' => 'amoxicillin-500-mg',
+                    'name' => 'Amoxicillin 500 mg / Strip',
+                    'price' => 16500,
+                    'qty' => 2,
+                    'image' => 'images/apotek/landing-amoxicillin.png',
+                ],
+            ],
+        ])
+            ->get(route('keranjang.index'))
+            ->assertRedirect(route('cartpembayaran.index'));
+
+        $this->get(route('cartpembayaran.index'))
+            ->assertOk()
+            ->assertSee('cart-steps cart-steps-horizontal', false)
+            ->assertSee('<li class="current"><strong>Checkout</strong></li>', false)
+            ->assertSee('Tambah Obat')
+            ->assertSee(route('katalog.index'), false)
+            ->assertSee('Amoxicillin 500 mg / Strip')
+            ->assertSee('Kurangi jumlah Amoxicillin 500 mg / Strip')
+            ->assertSee('Tambah jumlah Amoxicillin 500 mg / Strip')
+            ->assertSee('cart-summary-panel', false)
+            ->assertSee('Rp 33.000')
+            ->assertSee('Rp 35.000')
+            ->assertSee('Unggah Resep');
+    }
+
+    public function test_cart_quantity_controls_increment_decrement_and_remove_at_zero(): void
+    {
+        $cart = [
+            'amoxicillin-500-mg' => [
+                'slug' => 'amoxicillin-500-mg',
+                'name' => 'Amoxicillin 500 mg / Strip',
+                'price' => 16500,
+                'qty' => 1,
+                'image' => 'images/apotek/landing-amoxicillin.png',
+            ],
+        ];
+
+        $this->withSession(['cart' => $cart])
+            ->post(route('keranjang.kuantitas', ['slug' => 'amoxicillin-500-mg']), [
+                'action' => 'increase',
+            ])
+            ->assertRedirect(route('cartpembayaran.index'))
+            ->assertSessionHas('cart.amoxicillin-500-mg.qty', 2);
+
+        $this->post(route('keranjang.kuantitas', ['slug' => 'amoxicillin-500-mg']), [
+            'action' => 'decrease',
+        ])
+            ->assertRedirect(route('cartpembayaran.index'))
+            ->assertSessionHas('cart.amoxicillin-500-mg.qty', 1);
+
+        $this->post(route('keranjang.kuantitas', ['slug' => 'amoxicillin-500-mg']), [
+            'action' => 'decrease',
+        ])
+            ->assertRedirect(route('cartpembayaran.index'))
+            ->assertSessionMissing('cart.amoxicillin-500-mg');
+    }
+
+    public function test_cart_quantity_cannot_exceed_available_stock(): void
+    {
+        $cart = [
+            'amoxicillin-500-mg' => [
+                'slug' => 'amoxicillin-500-mg',
+                'name' => 'Amoxicillin 500 mg / Strip',
+                'price' => 16500,
+                'qty' => 18,
+                'image' => 'images/apotek/landing-amoxicillin.png',
+            ],
+        ];
+
+        $this->withSession(['cart' => $cart])
+            ->post(route('keranjang.kuantitas', ['slug' => 'amoxicillin-500-mg']), [
+                'action' => 'increase',
+            ])
+            ->assertRedirect(route('cartpembayaran.index'))
+            ->assertSessionHasErrors('qty')
+            ->assertSessionHas('cart.amoxicillin-500-mg.qty', 18);
+    }
+
+    public function test_uploaded_prescription_changes_cart_action_to_payment(): void
+    {
+        $this->withSession([
+            'cart' => [
+                'amoxicillin-500-mg' => [
+                    'slug' => 'amoxicillin-500-mg',
+                    'name' => 'Amoxicillin 500 mg / Strip',
+                    'price' => 16500,
+                    'qty' => 2,
+                    'image' => 'images/apotek/landing-amoxicillin.png',
+                ],
+            ],
+            'prescription_photo_path' => 'prescription.png',
+        ])
+            ->get(route('cartpembayaran.index'))
+            ->assertOk()
+            ->assertSee('Bayar')
+            ->assertSee('cart-prescription-resend', false)
+            ->assertSee('Unggah Ulang')
+            ->assertSee(route('resep.verifikasi'), false)
+            ->assertSee(route('pembayaran.index'), false)
+            ->assertDontSee('Kirim Resep untuk Verifikasi');
+
+        $this->get(route('pembayaran.index'))
+            ->assertOk()
+            ->assertSee('Form Pembayaran');
+    }
+
+    public function test_payment_methods_are_available_and_saved_with_the_order_total(): void
+    {
+        $checkoutSession = [
+            'cart' => [
+                'amoxicillin-500-mg' => [
+                    'slug' => 'amoxicillin-500-mg',
+                    'name' => 'Amoxicillin 500 mg / Strip',
+                    'price' => 16500,
+                    'qty' => 2,
+                    'image' => 'images/apotek/landing-amoxicillin.png',
+                ],
+            ],
+            'prescription_photo_path' => 'prescription.png',
+        ];
+
+        $this->withSession($checkoutSession)
+            ->get(route('pembayaran.index'))
+            ->assertOk()
+            ->assertSee('Metode Pembayaran')
+            ->assertSee('Transfer Bank')
+            ->assertSee('E-Wallet')
+            ->assertSee('Tunai')
+            ->assertSee('Nama Pengambil')
+            ->assertSee('Rp 35.000')
+            ->assertSee('checkout-steps-shell', false)
+            ->assertSee('Pelacakan')
+            ->assertSee('pembayaran belum terhubung ke bank atau E-Wallet');
+
+        $this->withSession($checkoutSession)
+            ->post(route('pembayaran.proses'), [
+                'payment_method' => 'cash',
+                'pickup_method' => 'pickup',
+                'pickup_time' => 'segera',
+                'customer_name' => 'Test Customer',
+                'contact_number' => '08123456789',
+            ])
+            ->assertRedirect(route('status.pesanan'))
+            ->assertSessionHas('order_data.payment_method', 'cash')
+            ->assertSessionHas('order_data.total', 35000)
+            ->assertSessionMissing('order_data.payment_expires_at');
+
+        $this->get(route('status.pesanan'))
+            ->assertOk()
+            ->assertSee('Menunggu pembayaran di kasir apotek')
+            ->assertSee('Lacak Pesanan')
+            ->assertSee(route('status.pesanan'), false)
+            ->assertDontSee('Sisa waktu pembayaran');
+    }
+
+    public function test_completed_order_displays_track_order_action(): void
+    {
+        $this->withSession([
+            'order_data' => [
+                'customer_name' => 'Test Customer',
+                'contact_number' => '08123456789',
+                'pickup_method' => 'pickup',
+                'pickup_time' => 'segera',
+                'payment_method' => 'cash',
+                'total' => 35000,
+                'status' => 'completed',
+                'cart' => [],
+            ],
+        ])
+            ->get(route('status.pesanan'))
+            ->assertOk()
+            ->assertSee('Selesai, mohon ditunggu')
+            ->assertSee('Lacak Pesanan')
+            ->assertSee(route('status.pesanan'), false);
+    }
+
+    public function test_payment_status_expires_after_one_minute_without_a_transaction(): void
+    {
+        $checkoutSession = [
+            'cart' => [
+                'amoxicillin-500-mg' => [
+                    'slug' => 'amoxicillin-500-mg',
+                    'name' => 'Amoxicillin 500 mg / Strip',
+                    'price' => 16500,
+                    'qty' => 2,
+                    'image' => 'images/apotek/landing-amoxicillin.png',
+                ],
+            ],
+            'prescription_photo_path' => 'prescription.png',
+        ];
+
+        $this->withSession($checkoutSession)
+            ->post(route('pembayaran.proses'), [
+                'payment_method' => 'bank_transfer',
+                'pickup_method' => 'pickup',
+                'pickup_time' => 'segera',
+                'customer_name' => 'Test Customer',
+                'contact_number' => '08123456789',
+            ])
+            ->assertRedirect(route('status.pesanan'))
+            ->assertSessionHas('order_data.status', 'pending')
+            ->assertSessionHas('order_data.payment_expires_at');
+
+        $this->get(route('status.pesanan'))
+            ->assertOk()
+            ->assertSee('status-order-panel', false)
+            ->assertSee('Menunggu pembayaran')
+            ->assertSee('checkout-steps-shell', false)
+            ->assertSee('Pelacakan')
+            ->assertSee('Sisa waktu pembayaran');
+
+        $this->travel(61)->seconds();
+
+        $this->get(route('status.pesanan'))
+            ->assertOk()
+            ->assertSee('Waktu pembayaran habis')
+            ->assertSessionHas('order_data.status', 'expired');
+
+        $this->travelBack();
+    }
+
+    public function test_uploaded_prescription_opens_verification_page_and_resend_removes_old_file(): void
+    {
+        Storage::fake('prescriptions');
+
+        $this->get(route('resep.upload'))
+            ->assertOk()
+            ->assertSee('checkout-steps-shell', false)
+            ->assertSee('Verifikasi Resep')
+            ->assertSee('Pelacakan');
+
+        $this->post(route('resep.store'), [
+            'prescription_photo' => UploadedFile::fake()->createWithContent(
+                'prescription.png',
+                base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rZcAAAAASUVORK5CYII='),
+            ),
+        ])
+            ->assertRedirect(route('resep.verifikasi'))
+            ->assertSessionHas('prescription_photo_path');
+
+        $files = Storage::disk('prescriptions')->allFiles();
+        $this->assertCount(1, $files);
+
+        $this->get(route('resep.verifikasi'))
+            ->assertOk()
+            ->assertSee('Resep berhasil diunggah')
+            ->assertSee(Storage::disk('prescriptions')->url($files[0]), false);
+
+        $this->post(route('resep.kirim-ulang'))
+            ->assertRedirect(route('resep.upload'));
+
+        Storage::disk('prescriptions')->assertMissing($files[0]);
     }
 
     public function test_adding_an_out_of_stock_medicine_to_the_cart_is_rejected(): void
