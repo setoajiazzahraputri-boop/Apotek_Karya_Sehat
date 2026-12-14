@@ -88,4 +88,23 @@ class LoginTest extends TestCase
 
         $response->assertRedirect(route('pelanggan.dashboard'));
     }
+
+    public function test_customer_login_discards_an_intended_admin_url(): void
+    {
+        $user = new User(['role' => 'pelanggan']);
+        Auth::shouldReceive('attempt')
+            ->once()
+            ->with(['email' => 'customer@example.com', 'password' => 'secret-password'])
+            ->andReturn(true);
+        Auth::shouldReceive('user')->once()->andReturn($user);
+
+        $response = $this->withSession([
+            'url.intended' => route('admin.dashboard'),
+        ])->post(route('login.store'), [
+            'email' => 'customer@example.com',
+            'password' => 'secret-password',
+        ]);
+
+        $response->assertRedirect(route('home'));
+    }
 }

@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 // use Illuminate\Foundation\Testing\RefreshDatabase;
+<<<<<<< HEAD
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+=======
+use App\Models\User;
+>>>>>>> 106e3ab9718cfacb943fc6cb7926ec97fb6bdd54
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
@@ -562,7 +566,7 @@ class ExampleTest extends TestCase
 
     public function test_authenticated_users_see_their_name_in_the_navigation(): void
     {
-        $user = new \App\Models\User(['name' => 'Fairuz Nur Afif Edy Putra']);
+        $user = new User(['name' => 'Fairuz Nur Afif Edy Putra']);
 
         $this->actingAs($user)
             ->get('/')
