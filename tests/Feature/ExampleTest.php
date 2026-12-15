@@ -3,12 +3,9 @@
 namespace Tests\Feature;
 
 // use Illuminate\Foundation\Testing\RefreshDatabase;
-<<<<<<< HEAD
+use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-=======
-use App\Models\User;
->>>>>>> 106e3ab9718cfacb943fc6cb7926ec97fb6bdd54
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
@@ -559,7 +556,7 @@ class ExampleTest extends TestCase
                 'slug' => 'ibuprofen-400-mg',
                 'qty' => 1,
             ])
-                ->assertRedirect(route('obat.detail', ['slug' => 'ibuprofen-400-mg', 'qty' => 1]))
+            ->assertRedirect(route('obat.detail', ['slug' => 'ibuprofen-400-mg', 'qty' => 1]))
             ->assertSessionHasErrors('qty')
             ->assertSessionMissing('cart');
     }
