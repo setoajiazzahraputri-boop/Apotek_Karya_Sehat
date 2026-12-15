@@ -12,6 +12,12 @@ class OrderItem extends Model
 
     protected $fillable = [
         'order_id',
+        'medicine_id',
+        'line_number',
+        'medicine_sku',
+        'medicine_name',
+        'medicine_type',
+        'unit_price',
         'name',
         'dosage',
         'unit',
@@ -22,8 +28,10 @@ class OrderItem extends Model
     protected function casts(): array
     {
         return [
+            'line_number' => 'integer',
             'quantity' => 'integer',
-            'subtotal' => 'decimal:2',
+            'unit_price' => 'integer',
+            'subtotal' => 'integer',
         ];
     }
 

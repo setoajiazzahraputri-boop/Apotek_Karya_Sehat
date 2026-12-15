@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\User;
 use Database\Seeders\PharmacyDomainSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class AdminPickupHandoverTest extends TestCase
@@ -170,6 +171,49 @@ class AdminPickupHandoverTest extends TestCase
             'pickup_status' => 'completed',
             'payment_status' => 'paid',
             'prescription_status' => 'not_required',
+        ]);
+    }
+
+    public function test_reminder_records_request_and_redirects_to_encoded_whatsapp_url(): void
+    {
+        Carbon::setTestNow('2026-12-15 10:00:00');
+        $admin = User::factory()->create(['role' => 'admin']);
+        $order = Order::where('code', 'AKS-202612-0004')->firstOrFail();
+        $order->update([
+            'recipient_phone' => '(0812) 3456-7890',
+            'ready_for_pickup_at' => Carbon::parse('2026-12-15 09:30:00'),
+        ]);
+        $message = 'Halo, pesanan '.$order->code.' sudah siap diambil. Jadwal: 15 Dec 2026, 09.30 WIB. Lokasi: Loket resep Apotek Karya Sehat. Mohon tunjukkan kode pesanan saat pengambilan. Terima kasih.';
+
+        $response = $this->actingAs($admin)
+            ->post(route('admin.pickup-handover.reminder', $order->code));
+
+        $response->assertRedirect(
+            'https://api.whatsapp.com/send/?phone=6281234567890&text='.rawurlencode($message).'&type=phone_number&app_absent=0'
+        );
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'reminder_requested_by' => $admin->id,
+            'reminder_requested_at' => now(),
+        ]);
+        Carbon::setTestNow();
+    }
+
+    public function test_reminder_with_missing_or_invalid_phone_returns_clear_feedback_without_recording(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $order = Order::where('code', 'AKS-202612-0004')->firstOrFail();
+        $order->update(['recipient_phone' => 'not a valid number']);
+
+        $this->actingAs($admin)
+            ->followingRedirects()
+            ->post(route('admin.pickup-handover.reminder', $order->code))
+            ->assertOk()
+            ->assertSee('Pengingat WhatsApp tidak dapat dibuat karena nomor pelanggan kosong atau tidak valid.');
+
+        $this->assertDatabaseMissing('orders', [
+            'id' => $order->id,
+            'reminder_requested_by' => $admin->id,
         ]);
     }
 

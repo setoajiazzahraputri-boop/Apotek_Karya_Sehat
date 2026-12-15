@@ -31,6 +31,7 @@ class Order extends Model
         'title',
         'details',
         'status',
+        'prescription_status',
         'payment_method',
         'payment_status',
         'pickup_status',
@@ -94,6 +95,16 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function prescriptions(): HasMany
+    {
+        return $this->hasMany(Prescription::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
     }
 
     public function currentTrackingStage(): int

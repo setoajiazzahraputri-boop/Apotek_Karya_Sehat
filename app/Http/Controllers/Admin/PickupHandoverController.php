@@ -173,7 +173,7 @@ class PickupHandoverController extends Controller
     {
         $this->ensureAdmin($request);
 
-        DB::transaction(function () use ($request, $code): void {
+        $whatsappUrl = DB::transaction(function () use ($request, $code): ?string {
             $order = Order::query()->where('code', $code)->lockForUpdate()->firstOrFail();
             abort_unless(
                 $order->pickup_status === 'ready'
@@ -184,15 +184,39 @@ class PickupHandoverController extends Controller
                 409
             );
 
+            $rawPhone = filled($order->recipient_phone)
+                ? $order->recipient_phone
+                : $order->customer?->phone;
+            $phone = $this->normalizeWhatsappNumber($rawPhone);
+
+            if ($phone === null) {
+                return null;
+            }
+
             $order->update([
                 'reminder_requested_at' => now(),
                 'reminder_requested_by' => $request->user()->id,
             ]);
+
+            $profileName = PharmacyProfile::query()->active()->value('name') ?? 'Apotek Karya Sehat';
+            $message = $this->buildReminderMessage($order, $profileName);
+            $query = http_build_query([
+                'phone' => $phone,
+                'text' => $message,
+                'type' => 'phone_number',
+                'app_absent' => '0',
+            ], '', '&', PHP_QUERY_RFC3986);
+
+            return 'https://api.whatsapp.com/send/?'.$query;
         });
 
-        return redirect()
-            ->route('admin.pickup-handover', ['status' => 'ready', 'order' => $code])
-            ->with('status', 'Permintaan pengingat tercatat. WhatsApp belum terhubung dan tidak ada pesan yang dikirim.');
+        if ($whatsappUrl === null) {
+            return redirect()
+                ->route('admin.pickup-handover', ['status' => 'ready', 'order' => $code])
+                ->with('error', 'Pengingat WhatsApp tidak dapat dibuat karena nomor pelanggan kosong atau tidak valid. Perbarui nomor pada data pesanan atau profil pelanggan.');
+        }
+
+        return redirect()->away($whatsappUrl);
     }
 
     /**
@@ -260,5 +284,63 @@ class PickupHandoverController extends Controller
             && $order->pickup_status === 'ready'
             && $order->payment_status === 'paid'
             && in_array($order->prescription_status, ['not_required', 'approved'], true);
+    }
+
+    private function normalizeWhatsappNumber(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D+/', '', $phone ?? '');
+
+        if (! is_string($digits) || $digits === '') {
+            return null;
+        }
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62'.$digits;
+        } elseif (! str_starts_with($digits, '62')) {
+            return null;
+        }
+
+        return preg_match('/^62[0-9]{8,13}$/', $digits) === 1 ? $digits : null;
+    }
+
+    private function buildReminderMessage(Order $order, string $profileName): string
+    {
+        $message = 'Halo, pesanan '.$order->code.' sudah siap diambil.';
+        $schedule = $this->pickupSchedule($order);
+
+        if ($schedule !== null) {
+            $message .= ' Jadwal: '.$schedule.'.';
+        }
+
+        $message .= ' Lokasi: Loket resep '.$profileName.'.';
+        $message .= ' Mohon tunjukkan kode pesanan saat pengambilan. Terima kasih.';
+
+        return $message;
+    }
+
+    private function pickupSchedule(Order $order): ?string
+    {
+        if ($order->ready_for_pickup_at !== null) {
+            return $order->ready_for_pickup_at->format('d M Y, H.i').' WIB';
+        }
+
+        $start = $order->pickup_window_start;
+        $end = $order->pickup_window_end;
+
+        if ($start !== null && $end !== null) {
+            return $start->format('d M Y, H.i').'–'.$end->format('H.i').' WIB';
+        }
+
+        if ($start !== null) {
+            return $start->format('d M Y, H.i').' WIB';
+        }
+
+        if ($end !== null) {
+            return $end->format('d M Y, H.i').' WIB';
+        }
+
+        return null;
     }
 }

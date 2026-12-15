@@ -361,12 +361,17 @@ class AdminDatabaseWorkflowsTest extends TestCase
             'picked_up_at' => null,
             'picked_up_by' => null,
         ]);
-        $this->post(route('admin.pickup-handover.reminder', $reminderOrder->code))
-            ->assertSessionHas('status');
+        $response = $this->post(route('admin.pickup-handover.reminder', $reminderOrder->code));
+        $response->assertRedirect();
+        $this->assertStringStartsWith(
+            'https://api.whatsapp.com/send/?',
+            $response->headers->get('Location')
+        );
 
         $this->assertDatabaseHas('orders', [
             'id' => $reminderOrder->id,
             'reminder_requested_by' => $admin->id,
+            'reminder_requested_at' => now(),
         ]);
     }
 

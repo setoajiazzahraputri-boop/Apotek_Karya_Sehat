@@ -36,15 +36,15 @@
             <button class="handover-action-button is-complete" type="submit" @disabled(!$selectedOrder['canComplete'])>Tandai Pesanan Diambil Selesai</button>
         </form>
 
-        <form class="handover-reminder-form" method="post" action="{{ route('admin.pickup-handover.reminder', $selectedOrder['id']) }}">
+        <form class="handover-reminder-form" method="post" action="{{ route('admin.pickup-handover.reminder', $selectedOrder['id']) }}" target="_blank">
             @csrf
             <button class="handover-action-button is-remind" type="submit" @disabled($selectedOrder['status'] !== 'ready')>Catat Permintaan Pengingat WhatsApp</button>
         </form>
         <p class="handover-action-hint">
             @if ($selectedOrder['reminderRequestedAt'])
-                Pengingat dicatat {{ $selectedOrder['reminderRequestedAt'] }}. WhatsApp belum terhubung.
+                Permintaan terakhir dicatat {{ $selectedOrder['reminderRequestedAt'] }}. WhatsApp membuka pesan siap kirim dan tidak mengirim otomatis.
             @else
-                Perubahan status disimpan ke database; WhatsApp belum terhubung.
+                Permintaan akan dicatat ke database dan membuka WhatsApp dengan pesan siap kirim.
             @endif
         </p>
     @else
