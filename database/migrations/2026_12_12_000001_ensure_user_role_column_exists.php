@@ -15,13 +15,13 @@ return new class extends Migration
 
         if (! Schema::hasColumn('users', 'role')) {
             Schema::table('users', function (Blueprint $table) {
-                $table->string('role')->default('pelanggan')->after('password');
+                $table->string('role')->default('customer')->after('password');
             });
         }
 
         DB::table('users')
             ->whereNull('role')
-            ->update(['role' => 'pelanggan']);
+            ->update(['role' => 'customer']);
     }
 
     public function down(): void

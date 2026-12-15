@@ -62,7 +62,7 @@
                                 <span class="status-pill">Buka Sekarang</span>
                             </div>
                             <h3>Jam Operasional</h3>
-                            <p>Buka Setiap Hari<br>Senin–Sabtu: 07.00–22.00 WIB<br>Minggu: 07.00–21.00 WIB</p>
+                            <p>{!! nl2br(e($operatingHours)) !!}</p>
                             <a class="card-footer-link" href="#katalog"><img src="{{ asset('images/apotek/document-text.svg') }}" alt="" aria-hidden="true">Layanan Resep &amp; Obat Bebas</a>
                         </article>
 
@@ -72,8 +72,8 @@
                                 <span class="status-pill status-neutral">Parkir Luas</span>
                             </div>
                             <h3>Lokasi Apotek</h3>
-                            <p>Jl. Jend. Sudirman No. 07, Berkoh, Kec. Purwokerto Sel., Kabupaten Banyumas, Jawa Tengah 53146</p>
-                            <a class="card-footer-link" href="https://maps.google.com/?q=Jl.+Jend.+Sudirman+No.+07,+Berkoh,+Purwokerto,+Banyumas" target="_blank" rel="noopener noreferrer">Lihat Rute di Peta<img src="{{ asset('images/apotek/routing.svg') }}" alt="" aria-hidden="true"></a>
+                            <p>{{ $pharmacyAddress }}</p>
+                            <a class="card-footer-link" href="https://maps.google.com/?q={{ rawurlencode($pharmacyAddress) }}" target="_blank" rel="noopener noreferrer">Lihat Rute di Peta<img src="{{ asset('images/apotek/routing.svg') }}" alt="" aria-hidden="true"></a>
                         </article>
 
                         <article class="information-card contact-card">
@@ -82,8 +82,8 @@
                                 <span class="status-pill status-warm">Respon Cepat</span>
                             </div>
                             <h3>Kontak &amp; Konsultasi</h3>
-                            <p>WhatsApp / Telegram: +62 811-2607-114</p>
-                            <a class="consultation-button" href="https://wa.me/628112607114"><img src="{{ asset('images/apotek/message-text.svg') }}" alt="" aria-hidden="true">Konsultasi Sekarang</a>
+                            <p>WhatsApp / Telegram: {{ $whatsappNumber }}</p>
+                            <a class="consultation-button" href="{{ $pharmacyWhatsappUrl }}"><img src="{{ asset('images/apotek/message-text.svg') }}" alt="" aria-hidden="true">Konsultasi Sekarang</a>
                         </article>
                     </div>
                 </section>

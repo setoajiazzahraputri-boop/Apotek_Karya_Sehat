@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\Medicine;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class MedicineCatalog
@@ -90,10 +92,15 @@ class MedicineCatalog
                 $this->defaultUnit($name)
             );
             $stock = $this->stock($record);
-            $prescription = $this->prescriptionRequired($record);
-            $image = $this->attribute($record, ['image', 'gambar', 'foto'], null);
+            $type = $this->attribute($record, ['type', 'jenis', 'drug_type']);
+            $prescription = $type === null
+                ? $this->prescriptionRequired($record)
+                : $type === Medicine::TYPE_PRESCRIPTION;
 
             return [
+                'id' => $record->getKey(),
+                'sku' => (string) $this->attribute($record, ['sku'], ''),
+                'type' => (string) ($type ?? ($prescription ? Medicine::TYPE_PRESCRIPTION : Medicine::TYPE_OTC)),
                 'slug' => (string) $this->attribute($record, ['slug', 'slug_obat'], Str::slug($name)),
                 'name' => $name,
                 'category' => $category,
@@ -129,16 +136,90 @@ class MedicineCatalog
                     ['pharmacist_warning', 'warnings', 'warning', 'perhatian'],
                     'Konsultasikan dengan apoteker jika memiliki alergi, kondisi medis tertentu, atau sedang menggunakan obat lain.'
                 ),
-                'price' => (float) $this->attribute($record, ['price', 'harga'], 0),
-                'image' => $image
-                    ? (Str::startsWith($image, ['http://', 'https://', 'images/', 'storage/'])
-                        ? $image
-                        : 'storage/' . ltrim($image, '/'))
-                    : 'images/apotek/landing-paracetamol.png',
+                'price' => (int) $this->attribute($record, ['price', 'harga'], 0),
+                'image' => $this->imageUrl($record),
                 'stock' => $stock,
                 'is_prescription' => $prescription,
             ];
         });
+    }
+
+    private function imageUrl($record): string
+    {
+        $photoPath = $record->getAttribute('photo_path');
+        if (is_string($photoPath) && $photoPath !== '') {
+            return $this->publicStorageUrl($photoPath);
+        }
+
+        $image = $this->attribute($record, ['image', 'gambar', 'foto']);
+        if (! is_string($image) || $image === '') {
+            return 'images/apotek/landing-paracetamol.png';
+        }
+
+        if (Str::startsWith($image, ['http://', 'https://'])) {
+            return $image;
+        }
+
+        if (Str::startsWith($image, ['images/', '/images/'])) {
+            return ltrim($image, '/');
+        }
+
+        return $this->publicStorageUrl($image);
+    }
+
+    private function publicStorageUrl(string $path): string
+    {
+        $path = ltrim($path, '/');
+        if (Str::startsWith($path, 'storage/')) {
+            $path = substr($path, strlen('storage/'));
+        }
+
+        return Storage::disk('public')->url($path);
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $cart
+     * @return array<string, array<string, mixed>>|null
+     */
+    public function refreshCart(array $cart): ?array
+    {
+        $medicines = $this->all()->keyBy('slug');
+
+        foreach ($cart as $key => $item) {
+            if (! is_array($item)) {
+                return null;
+            }
+
+            $slug = $item['slug'] ?? (is_string($key) ? $key : null);
+            if (! is_string($slug) || $slug === '') {
+                return null;
+            }
+
+            $quantity = filter_var($item['qty'] ?? null, FILTER_VALIDATE_INT);
+            if ($quantity === false || $quantity < 1) {
+                return null;
+            }
+
+            $medicine = $medicines->get($slug);
+            if (! is_array($medicine)) {
+                return null;
+            }
+
+            $cart[$key] = [
+                'slug' => $medicine['slug'],
+                'name' => $medicine['name'],
+                'price' => $medicine['price'],
+                'qty' => $quantity,
+                'image' => $medicine['image'],
+                'medicine_id' => $medicine['id'] ?? null,
+                'sku' => $medicine['sku'] ?? $medicine['slug'],
+                'type' => $medicine['type'] ?? ($medicine['is_prescription'] ? 'prescription' : 'otc'),
+                'unit' => $medicine['unit'],
+                'is_prescription' => $medicine['is_prescription'],
+            ];
+        }
+
+        return $cart;
     }
 
     private function attribute($record, array $keys, $default = null)
@@ -176,9 +257,15 @@ class MedicineCatalog
             ['is_prescription', 'requires_prescription', 'prescription_required', 'type', 'jenis', 'drug_type']
         );
 
-        return $value !== null
-            && (filter_var($value, FILTER_VALIDATE_BOOLEAN)
-                || Str::contains(Str::lower((string) $value), 'resep'));
+        if ($value === null) {
+            return false;
+        }
+
+        $normalized = Str::lower((string) $value);
+
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN)
+            || in_array($normalized, ['prescription', 'rx'], true)
+            || Str::contains($normalized, 'resep');
     }
 
     private function normalizeCategory($category, string $name, string $description): string

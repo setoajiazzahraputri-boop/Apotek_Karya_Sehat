@@ -8,7 +8,7 @@
             <section class="payment-queue-section" aria-labelledby="payment-page-heading">
                 <header class="payment-page-header">
                     <h1 id="payment-page-heading">Verifikasi Pembayaran</h1>
-                    <p>Cocokkan bukti transfer pelanggan dengan mutasi rekening apotek.</p>
+                    <p>Cocokkan bukti transfer bank atau E-Wallet pelanggan dengan mutasi rekening apotek.</p>
                 </header>
 
                 @include('admin.payment-verification.partials.metrics')

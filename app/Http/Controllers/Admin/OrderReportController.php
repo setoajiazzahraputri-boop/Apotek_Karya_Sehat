@@ -13,7 +13,7 @@ class OrderReportController extends Controller
 {
     public function index(Request $request, OrderReportData $reportData): View
     {
-        abort_unless($request->user()?->role === 'admin', 403);
+        abort_unless($request->user()?->isAdmin(), 403);
 
         $report = $reportData->forPeriod(
             $request->query('month'),
@@ -28,7 +28,7 @@ class OrderReportController extends Controller
 
     public function download(Request $request, OrderReportData $reportData): Response
     {
-        abort_unless($request->user()?->role === 'admin', 403);
+        abort_unless($request->user()?->isAdmin(), 403);
 
         $report = $reportData->forDownload(
             $request->query('month'),

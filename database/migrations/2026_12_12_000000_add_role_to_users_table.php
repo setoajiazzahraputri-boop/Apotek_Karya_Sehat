@@ -10,7 +10,7 @@ return new class extends Migration
     {
         if (Schema::hasTable('users') && ! Schema::hasColumn('users', 'role')) {
             Schema::table('users', function (Blueprint $table) {
-                $table->string('role')->default('pelanggan')->after('password');
+                $table->string('role')->default('customer')->after('password');
             });
         }
     }

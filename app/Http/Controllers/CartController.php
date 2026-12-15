@@ -53,6 +53,11 @@ class CartController extends Controller
             'price' => $medicine['price'],
             'qty' => $quantity,
             'image' => $medicine['image'],
+            'medicine_id' => $medicine['id'] ?? null,
+            'sku' => $medicine['sku'] ?? $medicine['slug'],
+            'type' => $medicine['type'] ?? ($medicine['is_prescription'] ? 'prescription' : 'otc'),
+            'unit' => $medicine['unit'],
+            'is_prescription' => $medicine['is_prescription'],
         ];
         $request->session()->put('cart', $cart);
 
@@ -102,5 +107,33 @@ class CartController extends Controller
 
         return redirect()->route('cartpembayaran.index')
             ->with('success', 'Jumlah item keranjang berhasil diperbarui.');
+    }
+
+    public function remove(Request $request, string $id): RedirectResponse
+    {
+        $cart = $request->session()->get('cart', []);
+        if (! is_array($cart)) {
+            return redirect()->route('cartpembayaran.index')
+                ->withErrors(['cart' => 'Data keranjang tidak valid. Silakan coba kembali.']);
+        }
+
+        foreach ($cart as $key => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            if ((string) $key === $id
+                || (string) ($item['slug'] ?? '') === $id
+                || (string) ($item['medicine_id'] ?? '') === $id) {
+                unset($cart[$key]);
+                $request->session()->put('cart', $cart);
+
+                return redirect()->route('cartpembayaran.index')
+                    ->with('success', 'Item berhasil dihapus dari keranjang.');
+            }
+        }
+
+        return redirect()->route('cartpembayaran.index')
+            ->withErrors(['cart' => 'Item tidak ditemukan di keranjang.']);
     }
 }

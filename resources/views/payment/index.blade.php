@@ -9,7 +9,7 @@
     <div class="checkout-steps-shell">
         <ol class="cart-steps cart-steps-horizontal">
             <li class="active">Checkout</li>
-            <li class="active">Verifikasi Resep</li>
+            <li class="{{ $requiresPrescription ? 'active' : '' }}">Verifikasi Resep</li>
             <li class="current"><strong>Pembayaran</strong></li>
             <li>Pelacakan</li>
         </ol>
@@ -63,7 +63,7 @@
                         <option value="ewallet" @selected(old('payment_method') === 'ewallet')>E-Wallet</option>
                         <option value="cash" @selected(old('payment_method') === 'cash')>Tunai</option>
                     </select>
-                    <p class="payment-method-note">Pilihan ini hanya untuk tampilan; pembayaran belum terhubung ke bank atau E-Wallet.</p>
+                    <p class="payment-method-note">Untuk transfer bank atau E-Wallet, unggah bukti pembayaran setelah pesanan dibuat. Pembayaran tunai dilakukan langsung di apotek.</p>
                 </div>
 
                 <div class="form-field">
@@ -80,7 +80,6 @@
                     <label for="pickup_method">Metode Pengambilan</label>
                     <select name="pickup_method" id="pickup_method" required>
                         <option value="pickup" selected>Ambil di Apotek</option>
-                        <option value="delivery">Antar</option> {{-- Bisa ditambah nanti --}}
                     </select>
                 </div>
 
@@ -92,7 +91,7 @@
                     </select>
                 </div>
 
-                <button type="submit" class="submit-button">Bayar Sekarang</button>
+                <button type="submit" class="submit-button">Buat Pesanan</button>
             </form>
         </section>
     </div>

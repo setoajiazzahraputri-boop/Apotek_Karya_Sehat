@@ -11,7 +11,7 @@ class DashboardController extends Controller
 {
     public function index(Request $request, DashboardReportData $dashboardData): View
     {
-        abort_unless($request->user()?->role === 'admin', 403);
+        abort_unless($request->user()?->isAdmin(), 403);
 
         return view('admin.dashboard', $dashboardData->forPeriod(
             $request->query('month'),

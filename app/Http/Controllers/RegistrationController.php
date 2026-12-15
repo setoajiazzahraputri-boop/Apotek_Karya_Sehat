@@ -29,8 +29,12 @@ class RegistrationController extends Controller
             'password.min' => 'Gunakan minimal 8 karakter.',
         ]);
 
-        $user = User::create($validated);
+        $user = User::create([
+            ...$validated,
+            'role' => User::ROLE_CUSTOMER,
+        ]);
         auth()->login($user);
+        $request->session()->regenerate();
 
         return redirect()->route('home')->with('status', 'Akun berhasil dibuat.');
     }

@@ -2,17 +2,21 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
-<<<<<<< HEAD
+use App\Models\Medicine;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\PharmacyProfile;
+use App\Models\User;
+use App\Services\MedicineCatalog;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-=======
-use App\Models\User;
->>>>>>> 106e3ab9718cfacb943fc6cb7926ec97fb6bdd54
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
+    use RefreshDatabase;
+
     /**
      * A basic test example.
      */
@@ -226,6 +230,56 @@ class ExampleTest extends TestCase
             ->assertSee('https://wa.me/628112607114?text=Halo%20Apoteker', false);
     }
 
+    public function test_customer_pages_use_the_active_pharmacy_profile(): void
+    {
+        PharmacyProfile::create([
+            'name' => 'Apotek Demo Customer',
+            'responsible_pharmacist' => 'apt. Contoh',
+            'operating_hours' => 'Setiap hari 08.00-20.00 WIB',
+            'whatsapp_number' => '+62 899-000-1111',
+            'address' => 'Jl. Contoh No. 10, Purwokerto',
+        ]);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Setiap hari 08.00-20.00 WIB')
+            ->assertSee('Jl. Contoh No. 10, Purwokerto')
+            ->assertSee('https://wa.me/628990001111', false);
+
+        $this->get(route('obat.detail', 'amoxicillin-500-mg'))
+            ->assertOk()
+            ->assertSee('Apotek Demo Customer')
+            ->assertSee('apt. Contoh')
+            ->assertSee('Jl. Contoh No. 10, Purwokerto')
+            ->assertSee('https://wa.me/628990001111?text=', false);
+    }
+
+    public function test_medicine_catalog_maps_public_photo_and_prescription_type(): void
+    {
+        Storage::fake('public');
+        $photoPath = UploadedFile::fake()->createWithContent(
+            'catalog-medicine.png',
+            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==')
+        )->store('medicines', 'public');
+        Medicine::query()->create([
+            'sku' => 'TEST-CATALOG-RX',
+            'name' => 'Catalog Prescription Medicine',
+            'category' => 'Antibiotik',
+            'type' => Medicine::TYPE_PRESCRIPTION,
+            'unit' => 'strip',
+            'price' => 10000,
+            'stock' => 5,
+            'photo_path' => $photoPath,
+        ]);
+
+        $medicine = app(MedicineCatalog::class)->findBySlug('catalog-prescription-medicine');
+
+        $this->assertNotNull($medicine);
+        $this->assertSame(Storage::disk('public')->url($photoPath), $medicine['image']);
+        $this->assertSame('prescription', $medicine['type']);
+        $this->assertTrue($medicine['is_prescription']);
+    }
+
     public function test_medicine_detail_clamps_quantity_and_calculates_subtotal(): void
     {
         $this->get('/obat/amoxicillin-500-mg?qty=2')
@@ -282,6 +336,11 @@ class ExampleTest extends TestCase
                 'price' => 16500,
                 'qty' => 2,
                 'image' => 'images/apotek/landing-amoxicillin.png',
+                'medicine_id' => null,
+                'sku' => 'amoxicillin-500-mg',
+                'type' => 'prescription',
+                'unit' => 'Strip',
+                'is_prescription' => true,
             ])
             ->assertSessionHas('success', 'Amoxicillin 500 mg / Strip berhasil ditambahkan ke keranjang.');
 
@@ -378,6 +437,9 @@ class ExampleTest extends TestCase
 
     public function test_uploaded_prescription_changes_cart_action_to_payment(): void
     {
+        Storage::fake('local');
+        Storage::disk('local')->put('prescriptions/prescription.png', 'test prescription');
+
         $this->withSession([
             'cart' => [
                 'amoxicillin-500-mg' => [
@@ -404,8 +466,12 @@ class ExampleTest extends TestCase
             ->assertSee('Form Pembayaran');
     }
 
-    public function test_payment_methods_are_available_and_saved_with_the_order_total(): void
+    public function test_checkout_persists_order_items_and_private_prescription_with_admin_statuses(): void
     {
+        $this->createCheckoutMedicine();
+        Storage::fake('local');
+        Storage::disk('local')->put('prescriptions/prescription.png', 'test prescription');
+
         $checkoutSession = [
             'cart' => [
                 'amoxicillin-500-mg' => [
@@ -416,7 +482,7 @@ class ExampleTest extends TestCase
                     'image' => 'images/apotek/landing-amoxicillin.png',
                 ],
             ],
-            'prescription_photo_path' => 'prescription.png',
+            'prescription_photo_path' => 'prescriptions/prescription.png',
         ];
 
         $this->withSession($checkoutSession)
@@ -430,7 +496,7 @@ class ExampleTest extends TestCase
             ->assertSee('Rp 35.000')
             ->assertSee('checkout-steps-shell', false)
             ->assertSee('Pelacakan')
-            ->assertSee('pembayaran belum terhubung ke bank atau E-Wallet');
+            ->assertSee('unggah bukti pembayaran setelah pesanan dibuat');
 
         $this->withSession($checkoutSession)
             ->post(route('pembayaran.proses'), [
@@ -441,87 +507,326 @@ class ExampleTest extends TestCase
                 'contact_number' => '08123456789',
             ])
             ->assertRedirect(route('status.pesanan'))
-            ->assertSessionHas('order_data.payment_method', 'cash')
-            ->assertSessionHas('order_data.total', 35000)
-            ->assertSessionMissing('order_data.payment_expires_at');
+            ->assertSessionHas('last_order_id')
+            ->assertSessionMissing('order_data')
+            ->assertSessionMissing('cart')
+            ->assertSessionMissing('prescription_photo_path');
+
+        $order = Order::query()->with(['items', 'prescriptions'])->firstOrFail();
+        $this->assertSame('cash', $order->payment_method);
+        $this->assertSame(Order::STATUS_AWAITING_PRESCRIPTION_REVIEW, $order->status);
+        $this->assertSame('pending', $order->prescription_status);
+        $this->assertSame('unpaid', $order->payment_status);
+        $this->assertSame('Test Customer', $order->recipient_name);
+        $this->assertSame('08123456789', $order->recipient_phone);
+        $this->assertSame(33000, $order->subtotal);
+        $this->assertSame(35000, $order->total_amount);
+        $this->assertSame(1, $order->items->count());
+        $this->assertSame(33000, $order->items->first()->subtotal);
+        $this->assertSame(1, $order->prescriptions->count());
+        $this->assertSame(20, $order->items->first()->medicine->stock);
+        Storage::disk('local')->assertExists($order->prescriptions->first()->file_path);
 
         $this->get(route('status.pesanan'))
             ->assertOk()
-            ->assertSee('Menunggu pembayaran di kasir apotek')
-            ->assertSee('Lacak Pesanan')
-            ->assertSee(route('status.pesanan'), false)
-            ->assertDontSee('Sisa waktu pembayaran');
+            ->assertSee($order->code)
+            ->assertSee('Menunggu verifikasi resep')
+            ->assertSee('Belum dibayar');
+
+        $this->get(route('status.pesanan.detail', $order->id))
+            ->assertOk()
+            ->assertSee($order->code);
+    }
+
+    public function test_customer_payment_proof_reaches_admin_and_customer_sees_reviewed_status(): void
+    {
+        Storage::fake('local');
+        $this->createCheckoutMedicine('otc');
+        $this->withSession([
+            'cart' => [
+                'paracetamol-500-mg' => [
+                    'slug' => 'paracetamol-500-mg',
+                    'qty' => 1,
+                ],
+            ],
+        ])->post(route('pembayaran.proses'), [
+            'payment_method' => 'bank_transfer',
+            'pickup_method' => 'pickup',
+            'pickup_time' => 'segera',
+            'customer_name' => 'Transfer Customer',
+            'contact_number' => '08123456789',
+        ])->assertRedirect(route('status.pesanan'));
+
+        $order = Order::query()->firstOrFail();
+        $this->assertSame('bank_transfer', $order->payment_method);
+
+        $this->post(route('status.pesanan.payment-proof', $order->id), [
+            'payment_proof' => UploadedFile::fake()->createWithContent(
+                'transfer-proof.png',
+                base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==')
+            ),
+        ])->assertRedirect(route('status.pesanan.detail', $order->id))
+            ->assertSessionHas('success');
+
+        $payment = Payment::query()->where('order_id', $order->id)->firstOrFail();
+        $order->refresh();
+        $this->assertSame(Payment::STATUS_PENDING, $payment->status);
+        $this->assertSame('bank_transfer', $payment->method);
+        $this->assertSame($order->total_amount, $payment->amount);
+        $this->assertSame('pending_verification', $order->payment_status);
+        $this->assertSame(Order::STATUS_AWAITING_PAYMENT_VERIFICATION, $order->status);
+        Storage::disk('local')->assertExists($payment->evidence_path);
+
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $this->actingAs($admin)
+            ->get(route('admin.payment-verification', ['status' => 'pending']))
+            ->assertOk()
+            ->assertSee('#'.$order->code)
+            ->assertSee('Transfer Bank');
+
+        $this->post(route('admin.payment-verification.review', $payment), [
+            'decision' => Payment::STATUS_APPROVED,
+            'verification' => ['amount-matches', 'destination-matches', 'evidence-clear'],
+        ])->assertRedirect();
+
+        auth()->logout();
+        $this->get(route('status.pesanan.detail', $order->id))
+            ->assertOk()
+            ->assertSee('Sedang disiapkan')
+            ->assertSee('Lunas')
+            ->assertSee('Disetujui');
+
+        $this->assertDatabaseHas('payments', [
+            'id' => $payment->id,
+            'status' => Payment::STATUS_APPROVED,
+        ]);
+    }
+
+    public function test_ewallet_payment_proof_is_stored_for_admin_verification(): void
+    {
+        Storage::fake('local');
+        $this->createCheckoutMedicine('otc');
+        $this->withSession([
+            'cart' => [
+                'paracetamol-500-mg' => [
+                    'slug' => 'paracetamol-500-mg',
+                    'qty' => 1,
+                ],
+            ],
+        ])->post(route('pembayaran.proses'), [
+            'payment_method' => 'ewallet',
+            'pickup_method' => 'pickup',
+            'pickup_time' => 'segera',
+            'customer_name' => 'Ewallet Customer',
+            'contact_number' => '08123456789',
+        ])->assertRedirect(route('status.pesanan'));
+
+        $order = Order::query()->firstOrFail();
+        $this->post(route('status.pesanan.payment-proof', $order->id), [
+            'payment_proof' => UploadedFile::fake()->createWithContent(
+                'ewallet-proof.png',
+                base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==')
+            ),
+        ])->assertRedirect();
+
+        $payment = Payment::query()->where('order_id', $order->id)->firstOrFail();
+        $this->assertSame('ewallet', $payment->method);
+        $this->assertSame(Payment::STATUS_PENDING, $payment->status);
+
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $this->actingAs($admin)
+            ->get(route('admin.payment-verification', ['status' => 'pending']))
+            ->assertOk()
+            ->assertSee('E-Wallet');
+    }
+
+    public function test_resubmitted_payment_proof_updates_the_existing_payment_record(): void
+    {
+        Storage::fake('local');
+        $this->createCheckoutMedicine('otc');
+        $this->withSession([
+            'cart' => [
+                'paracetamol-500-mg' => [
+                    'slug' => 'paracetamol-500-mg',
+                    'qty' => 1,
+                ],
+            ],
+        ])->post(route('pembayaran.proses'), [
+            'payment_method' => 'bank_transfer',
+            'pickup_method' => 'pickup',
+            'pickup_time' => 'segera',
+            'customer_name' => 'Resubmission Customer',
+            'contact_number' => '08123456789',
+        ])->assertRedirect(route('status.pesanan'));
+
+        $order = Order::query()->firstOrFail();
+        $this->post(route('status.pesanan.payment-proof', $order->id), [
+            'payment_proof' => UploadedFile::fake()->createWithContent(
+                'first-proof.png',
+                base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==')
+            ),
+        ])->assertRedirect();
+
+        $payment = Payment::query()->where('order_id', $order->id)->firstOrFail();
+        $oldPath = $payment->evidence_path;
+        $payment->update(['status' => Payment::STATUS_REJECTED]);
+        $order->update([
+            'status' => Order::STATUS_AWAITING_PAYMENT,
+            'payment_status' => 'rejected',
+        ]);
+
+        $this->post(route('status.pesanan.payment-proof', $order->id), [
+            'payment_proof' => UploadedFile::fake()->createWithContent(
+                'replacement-proof.png',
+                base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==')
+            ),
+        ])->assertRedirect();
+
+        $payment->refresh();
+        $this->assertSame(1, Payment::where('order_id', $order->id)->count());
+        $this->assertSame(Payment::STATUS_PENDING, $payment->status);
+        $this->assertNotSame($oldPath, $payment->evidence_path);
+        Storage::disk('local')->assertMissing($oldPath);
+        Storage::disk('local')->assertExists($payment->evidence_path);
+    }
+
+    public function test_customer_status_reflects_the_latest_admin_prescription_review(): void
+    {
+        Storage::fake('local');
+        $this->createCheckoutMedicine(Medicine::TYPE_PRESCRIPTION);
+        Storage::disk('local')->put(
+            'prescriptions/customer-order.png',
+            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==')
+        );
+        $this->withSession([
+            'cart' => [
+                'amoxicillin-500-mg' => [
+                    'slug' => 'amoxicillin-500-mg',
+                    'qty' => 1,
+                ],
+            ],
+            'prescription_photo_path' => 'prescriptions/customer-order.png',
+            'prescription_original_filename' => 'customer-order.png',
+        ])->post(route('pembayaran.proses'), [
+            'payment_method' => 'bank_transfer',
+            'pickup_method' => 'pickup',
+            'pickup_time' => 'segera',
+            'customer_name' => 'Prescription Customer',
+            'contact_number' => '08123456789',
+        ])->assertRedirect(route('status.pesanan'));
+
+        $order = Order::query()->firstOrFail();
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $this->actingAs($admin)
+            ->post(route('admin.orders.prescription.approve', $order->code), [
+                'verification' => ['patient-identity', 'medicine-match', 'prescription-valid'],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('approved', $order->prescriptions()->firstOrFail()->fresh()->status);
+        auth()->logout();
+        $this->get(route('status.pesanan.detail', $order->id))
+            ->assertOk()
+            ->assertSee('Resep disetujui')
+            ->assertSee('Menunggu pembayaran');
     }
 
     public function test_completed_order_displays_track_order_action(): void
     {
+        $this->createCheckoutMedicine('otc');
         $this->withSession([
-            'order_data' => [
-                'customer_name' => 'Test Customer',
-                'contact_number' => '08123456789',
-                'pickup_method' => 'pickup',
-                'pickup_time' => 'segera',
-                'payment_method' => 'cash',
-                'total' => 35000,
-                'status' => 'completed',
-                'cart' => [],
-            ],
-        ])
-            ->get(route('status.pesanan'))
-            ->assertOk()
-            ->assertSee('Selesai, mohon ditunggu')
-            ->assertSee('Lacak Pesanan')
-            ->assertSee(route('status.pesanan'), false);
-    }
-
-    public function test_payment_status_expires_after_one_minute_without_a_transaction(): void
-    {
-        $checkoutSession = [
             'cart' => [
-                'amoxicillin-500-mg' => [
-                    'slug' => 'amoxicillin-500-mg',
-                    'name' => 'Amoxicillin 500 mg / Strip',
-                    'price' => 16500,
-                    'qty' => 2,
-                    'image' => 'images/apotek/landing-amoxicillin.png',
+                'paracetamol-500-mg' => [
+                    'slug' => 'paracetamol-500-mg',
+                    'qty' => 1,
                 ],
             ],
-            'prescription_photo_path' => 'prescription.png',
-        ];
+        ])->post(route('pembayaran.proses'), [
+            'payment_method' => 'cash',
+            'pickup_method' => 'pickup',
+            'pickup_time' => 'segera',
+            'customer_name' => 'Test Customer',
+            'contact_number' => '08123456789',
+        ])->assertRedirect(route('status.pesanan'));
 
-        $this->withSession($checkoutSession)
-            ->post(route('pembayaran.proses'), [
-                'payment_method' => 'bank_transfer',
-                'pickup_method' => 'pickup',
-                'pickup_time' => 'segera',
-                'customer_name' => 'Test Customer',
-                'contact_number' => '08123456789',
-            ])
-            ->assertRedirect(route('status.pesanan'))
-            ->assertSessionHas('order_data.status', 'pending')
-            ->assertSessionHas('order_data.payment_expires_at');
+        $order = Order::query()->firstOrFail();
+        $this->assertSame(Order::STATUS_AWAITING_PAYMENT, $order->status);
+        $this->assertSame('not_required', $order->prescription_status);
+        $this->assertSame('unpaid', $order->payment_status);
+        $this->assertSame(4000, $order->items()->firstOrFail()->subtotal);
 
-        $this->get(route('status.pesanan'))
-            ->assertOk()
-            ->assertSee('status-order-panel', false)
-            ->assertSee('Menunggu pembayaran')
-            ->assertSee('checkout-steps-shell', false)
-            ->assertSee('Pelacakan')
-            ->assertSee('Sisa waktu pembayaran');
-
-        $this->travel(61)->seconds();
+        $order->update([
+            'status' => Order::STATUS_COMPLETED,
+            'payment_status' => 'paid',
+            'pickup_status' => 'completed',
+        ]);
 
         $this->get(route('status.pesanan'))
             ->assertOk()
-            ->assertSee('Waktu pembayaran habis')
-            ->assertSessionHas('order_data.status', 'expired');
+            ->assertSee('Status Pesanan Anda')
+            ->assertSee('Selesai')
+            ->assertSee('Lacak Pesanan')
+            ->assertSee(route('status.pesanan.detail', $order->id), false);
+    }
 
-        $this->travelBack();
+    public function test_guest_cannot_view_another_orders_status_by_guessing_its_id(): void
+    {
+        $this->createCheckoutMedicine('otc');
+        $this->withSession([
+            'cart' => [
+                'paracetamol-500-mg' => [
+                    'slug' => 'paracetamol-500-mg',
+                    'qty' => 1,
+                ],
+            ],
+        ])->post(route('pembayaran.proses'), [
+            'payment_method' => 'bank_transfer',
+            'pickup_method' => 'pickup',
+            'pickup_time' => 'segera',
+            'customer_name' => 'Test Customer',
+            'contact_number' => '08123456789',
+        ])->assertRedirect(route('status.pesanan'));
+
+        $order = Order::query()->firstOrFail();
+        $this->withSession(['last_order_id' => null])
+            ->get(route('status.pesanan.detail', $order->id))
+            ->assertNotFound();
+
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
+        $this->actingAs($customer)
+            ->post(route('status.pesanan.payment-proof', $order->id))
+            ->assertNotFound();
+
+        $this->get('/status-pesanan/not-an-id')->assertNotFound();
+    }
+
+    public function test_checkout_rejects_stale_quantity_without_creating_an_order_or_changing_stock(): void
+    {
+        $medicine = $this->createCheckoutMedicine('otc');
+        $medicine->update(['stock' => 1]);
+
+        $this->withSession([
+            'cart' => [
+                'paracetamol-500-mg' => [
+                    'slug' => 'paracetamol-500-mg',
+                    'qty' => 2,
+                ],
+            ],
+        ])->post(route('pembayaran.proses'), [
+            'payment_method' => 'cash',
+            'pickup_method' => 'pickup',
+            'pickup_time' => 'segera',
+            'customer_name' => 'Test Customer',
+            'contact_number' => '08123456789',
+        ])->assertStatus(409);
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(1, $medicine->fresh()->stock);
     }
 
     public function test_uploaded_prescription_opens_verification_page_and_resend_removes_old_file(): void
     {
-        Storage::fake('prescriptions');
+        Storage::fake('local');
 
         $this->get(route('resep.upload'))
             ->assertOk()
@@ -538,18 +843,20 @@ class ExampleTest extends TestCase
             ->assertRedirect(route('resep.verifikasi'))
             ->assertSessionHas('prescription_photo_path');
 
-        $files = Storage::disk('prescriptions')->allFiles();
+        $files = Storage::disk('local')->allFiles('prescriptions');
         $this->assertCount(1, $files);
 
         $this->get(route('resep.verifikasi'))
             ->assertOk()
             ->assertSee('Resep berhasil diunggah')
-            ->assertSee(Storage::disk('prescriptions')->url($files[0]), false);
+            ->assertSee(route('resep.foto'), false);
+
+        $this->get(route('resep.foto'))->assertOk();
 
         $this->post(route('resep.kirim-ulang'))
             ->assertRedirect(route('resep.upload'));
 
-        Storage::disk('prescriptions')->assertMissing($files[0]);
+        Storage::disk('local')->assertMissing($files[0]);
     }
 
     public function test_adding_an_out_of_stock_medicine_to_the_cart_is_rejected(): void
@@ -562,6 +869,21 @@ class ExampleTest extends TestCase
                 ->assertRedirect(route('obat.detail', ['slug' => 'ibuprofen-400-mg', 'qty' => 1]))
             ->assertSessionHasErrors('qty')
             ->assertSessionMissing('cart');
+    }
+
+    public function test_cart_remove_route_deletes_the_requested_session_item(): void
+    {
+        $this->withSession([
+            'cart' => [
+                'paracetamol-500-mg' => [
+                    'slug' => 'paracetamol-500-mg',
+                    'qty' => 1,
+                ],
+            ],
+        ])
+            ->post(route('keranjang.hapus', 'paracetamol-500-mg'))
+            ->assertRedirect(route('cartpembayaran.index'))
+            ->assertSessionMissing('cart.paracetamol-500-mg');
     }
 
     public function test_authenticated_users_see_their_name_in_the_navigation(): void
@@ -594,5 +916,38 @@ class ExampleTest extends TestCase
 
         $response->assertRedirect('/daftar');
         $response->assertSessionHasErrors(['name', 'email', 'password']);
+    }
+
+    public function test_public_registration_always_creates_a_customer_account(): void
+    {
+        $response = $this->post(route('register.store'), [
+            'name' => 'New Customer',
+            'email' => 'new-customer@example.test',
+            'password' => 'secure-password',
+            'role' => User::ROLE_ADMIN,
+        ]);
+
+        $customer = User::where('email', 'new-customer@example.test')->firstOrFail();
+
+        $response->assertRedirect(route('home'));
+        $this->assertSame(User::ROLE_CUSTOMER, $customer->role);
+        $this->assertTrue($customer->isCustomer());
+        $this->assertFalse($customer->isAdmin());
+        $this->assertAuthenticatedAs($customer);
+    }
+
+    private function createCheckoutMedicine(string $type = Medicine::TYPE_PRESCRIPTION): Medicine
+    {
+        $isPrescription = $type === Medicine::TYPE_PRESCRIPTION;
+
+        return Medicine::query()->create([
+            'sku' => $isPrescription ? 'TEST-RX-001' : 'TEST-OTC-001',
+            'name' => $isPrescription ? 'Amoxicillin 500 mg' : 'Paracetamol 500 mg',
+            'category' => $isPrescription ? 'Antibiotik' : 'Demam & Nyeri',
+            'type' => $type,
+            'unit' => 'strip',
+            'price' => $isPrescription ? 16500 : 4000,
+            'stock' => 20,
+        ]);
     }
 }

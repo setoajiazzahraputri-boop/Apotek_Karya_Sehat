@@ -70,7 +70,7 @@
                             </a>
                         </div>
                     </div>
-                @else
+                @elseif ($requiresPrescription)
                     <p class="cart-prescription-warning">Harap unggah foto resep sebelum melanjutkan pembayaran.</p>
                 @endif
 
@@ -102,9 +102,9 @@
                 <dd><strong>Rp {{ number_format($total, 0, ',', '.') }}</strong></dd>
             </dl>
 
-            @if ($prescriptionPhoto)
+            @if (! $requiresPrescription || $prescriptionPhoto)
                 <a href="{{ route('pembayaran.index') }}" class="submit-button">Bayar</a>
-            @else
+            @elseif ($requiresPrescription)
                 <a href="{{ route('resep.upload') }}" class="submit-button" style="background-color: var(--amber);">Unggah Resep</a>
             @endif
         </section>

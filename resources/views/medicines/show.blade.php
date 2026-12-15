@@ -136,6 +136,18 @@
                         </div>
                     </aside>
                 </div>
+
+                <section class="medicine-detail-card medicine-pharmacy-profile" aria-labelledby="pharmacy-profile-heading">
+                    <h2 id="pharmacy-profile-heading">{{ $pharmacyProfile['name'] }}</h2>
+                    @if ($pharmacyProfile['responsible_pharmacist'])
+                        <p>Apoteker Penanggung Jawab: {{ $pharmacyProfile['responsible_pharmacist'] }}</p>
+                    @endif
+                    <p>Jam Operasional: {{ $pharmacyProfile['operating_hours'] }}</p>
+                    <p>Alamat: {{ $pharmacyProfile['address'] }}</p>
+                    <a class="medicine-whatsapp-button" href="{{ $whatsappUrl }}" target="_blank" rel="noopener noreferrer">
+                        Konsultasi via WhatsApp {{ $pharmacyProfile['whatsapp_number'] }}
+                    </a>
+                </section>
             </main>
 
             @include('components.main-footer')

@@ -12,7 +12,7 @@ class DashboardReportController extends Controller
 {
     public function download(Request $request, DashboardReportData $dashboardData): Response
     {
-        abort_unless($request->user()?->role === 'admin', 403);
+        abort_unless($request->user()?->isAdmin(), 403);
 
         $report = $dashboardData->forPeriod(
             $request->query('month'),

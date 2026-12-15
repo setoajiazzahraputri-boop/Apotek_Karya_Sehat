@@ -219,6 +219,6 @@ class MedicineProfileController extends Controller
 
     private function ensureAdmin(Request $request): void
     {
-        abort_unless($request->user()?->role === 'admin', 403);
+        abort_unless($request->user()?->isAdmin(), 403);
     }
 }

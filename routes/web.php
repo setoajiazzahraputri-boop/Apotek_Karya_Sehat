@@ -33,6 +33,7 @@ Route::post('/keranjang/hapus/{id}', [CartController::class, 'remove'])->name('k
 Route::get('/resep/upload', [PrescriptionController::class, 'create'])->name('resep.upload');
 Route::post('/resep/upload', [PrescriptionController::class, 'store'])->name('resep.store');
 Route::get('/resep/verifikasi', [PrescriptionController::class, 'verify'])->name('resep.verifikasi');
+Route::get('/resep/foto', [PrescriptionController::class, 'photo'])->name('resep.foto');
 Route::post('/resep/kirim-ulang', [PrescriptionController::class, 'resend'])->name('resep.kirim-ulang');
 
 Route::get('/pembayaran', [PaymentController::class, 'index'])->name('pembayaran.index');
@@ -40,6 +41,8 @@ Route::post('/pembayaran/proses', [PaymentController::class, 'process'])->name('
 
 Route::get('/status-pesanan', [OrderStatusController::class, 'index'])->name('status.pesanan');
 Route::get('/status-pesanan/{orderId}', [OrderStatusController::class, 'show'])->name('status.pesanan.detail');
+Route::post('/status-pesanan/{orderId}/bukti-pembayaran', [OrderStatusController::class, 'uploadPaymentProof'])
+    ->name('status.pesanan.payment-proof');
 
 Route::get('/daftar', [RegistrationController::class, 'create'])->name('register');
 Route::post('/daftar', [RegistrationController::class, 'store'])->name('register.store');
@@ -55,7 +58,7 @@ Route::post('/keluar', function (Request $request) {
     return redirect()->route('home');
 })->middleware('auth')->name('logout');
 
-Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/laporan', [DashboardReportController::class, 'download'])->name('dashboard.report');
     Route::get('/pesanan', [OrdersController::class, 'index'])->name('orders');

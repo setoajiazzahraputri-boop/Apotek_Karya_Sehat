@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PharmacyProfile;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class HomeController extends Controller
@@ -13,6 +15,16 @@ class HomeController extends Controller
         $category = $request->query('kategori');
         $category = in_array($category, $categories, true) ? $category : null;
         $search = trim((string) $request->query('q', ''));
+        $profile = Schema::hasTable('pharmacy_profiles')
+            ? PharmacyProfile::query()->active()->first()
+            : null;
+        $operatingHours = $profile?->operating_hours
+            ?? "Buka Setiap Hari\nSenin–Sabtu: 07.00–22.00 WIB\nMinggu: 07.00–21.00 WIB";
+        $pharmacyAddress = $profile?->address
+            ?? 'Jl. Jend. Sudirman No. 07, Berkoh, Kec. Purwokerto Sel., Kabupaten Banyumas, Jawa Tengah 53146';
+        $whatsappNumber = $profile?->whatsapp_number ?? '+62 811-2607-114';
+        $whatsappDigits = preg_replace('/\D+/', '', $whatsappNumber) ?: '628112607114';
+        $pharmacyWhatsappUrl = 'https://wa.me/'.$whatsappDigits;
 
         $medicines = collect([
             [
@@ -68,6 +80,15 @@ class HomeController extends Controller
             })
             ->values();
 
-        return view('home', compact('categories', 'category', 'search', 'medicines'));
+        return view('home', compact(
+            'categories',
+            'category',
+            'search',
+            'medicines',
+            'operatingHours',
+            'pharmacyAddress',
+            'whatsappNumber',
+            'pharmacyWhatsappUrl',
+        ));
     }
 }

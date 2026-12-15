@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PrescriptionController extends Controller
 {
@@ -16,17 +19,19 @@ class PrescriptionController extends Controller
     // Simpan file resep yang diupload
     public function store(Request $request)
     {
-        $validated = $request->validate([
+        $request->validate([
             'prescription_photo' => ['required', 'image', 'max:2048'], // maksimal 2MB
         ]);
 
-        // Simpan file ke storage, misal di folder 'prescriptions'
-        $path = $request->file('prescription_photo')->store('', 'prescriptions');
+        $file = $request->file('prescription_photo');
+        $path = $file->store('prescriptions', 'local');
+        if (! is_string($path) || $path === '') {
+            throw new RuntimeException('Resep gagal disimpan ke storage privat.');
+        }
 
-        // Simpan info path ke session (atau database sesuai flow)
         $request->session()->put('prescription_photo_path', $path);
+        $request->session()->put('prescription_original_filename', $file->getClientOriginalName());
 
-        // Redirect ke halaman verifikasi resep
         return redirect()->route('resep.verifikasi')->with('success', 'Resep berhasil diunggah. Silakan lanjut verifikasi.');
     }
 
@@ -35,13 +40,24 @@ class PrescriptionController extends Controller
     {
         $photoPath = $request->session()->get('prescription_photo_path');
 
-        if (!$photoPath) {
+        if (! is_string($photoPath) || ! Storage::disk('local')->exists($photoPath)) {
             return redirect()->route('resep.upload')->withErrors('Resep belum diunggah.');
         }
 
-        $photoUrl = Storage::disk('prescriptions')->url($photoPath);
+        $photoUrl = route('resep.foto');
 
         return view('prescription.verify', compact('photoUrl'));
+    }
+
+    public function photo(Request $request): StreamedResponse
+    {
+        $photoPath = $request->session()->get('prescription_photo_path');
+        abort_unless(
+            is_string($photoPath) && Storage::disk('local')->exists($photoPath),
+            404
+        );
+
+        return Storage::disk('local')->response($photoPath);
     }
 
     // Permintaan upload ulang resep karena foto tidak terbaca
@@ -49,8 +65,12 @@ class PrescriptionController extends Controller
     {
         // Hapus resep lama dari session jika ada
         $oldPath = $request->session()->pull('prescription_photo_path');
-        if ($oldPath && Storage::disk('prescriptions')->exists($oldPath)) {
-            Storage::disk('prescriptions')->delete($oldPath);
+        $request->session()->forget('prescription_original_filename');
+        if (is_string($oldPath) && Storage::disk('local')->exists($oldPath)
+            && ! Storage::disk('local')->delete($oldPath)) {
+            Log::warning('Prescription upload could not be removed from private storage.', [
+                'path' => $oldPath,
+            ]);
         }
 
         return redirect()->route('resep.upload')->with('info', 'Silakan unggah ulang resep Anda.');

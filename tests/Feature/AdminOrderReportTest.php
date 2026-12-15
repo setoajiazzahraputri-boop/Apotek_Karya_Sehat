@@ -221,7 +221,7 @@ class AdminOrderReportTest extends TestCase
 
     public function test_non_admin_cannot_open_or_download_order_reports(): void
     {
-        $customer = User::factory()->create(['role' => 'pelanggan']);
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
 
         $page = $this->actingAs($customer)->get(route('admin.order-reports'));
         $page->assertForbidden();

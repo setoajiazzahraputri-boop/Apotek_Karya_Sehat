@@ -3,23 +3,11 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-<<<<<<< HEAD
-=======
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
->>>>>>> 106e3ab9718cfacb943fc6cb7926ec97fb6bdd54
 
 class OrderItem extends Model
 {
     protected $fillable = [
-<<<<<<< HEAD
-        'order_id', 'medicine_slug', 'medicine_name', 'price', 'quantity', 'image'
-    ];
-
-    public function order()
-    {
-        return $this->belongsTo(Order::class);
-    }
-=======
         'order_id',
         'medicine_id',
         'line_number',
@@ -51,5 +39,4 @@ class OrderItem extends Model
     {
         return $this->belongsTo(Medicine::class);
     }
->>>>>>> 106e3ab9718cfacb943fc6cb7926ec97fb6bdd54
 }

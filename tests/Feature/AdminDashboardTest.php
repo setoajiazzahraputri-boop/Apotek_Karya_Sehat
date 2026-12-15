@@ -174,7 +174,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_non_admin_cannot_open_the_dashboard(): void
     {
-        $customer = User::factory()->create(['role' => 'pelanggan']);
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
 
         $response = $this->actingAs($customer)->get(route('admin.dashboard'));
 
@@ -207,7 +207,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_non_admin_cannot_open_the_medicine_inventory_and_pharmacy_profile_page(): void
     {
-        $customer = User::factory()->create(['role' => 'pelanggan']);
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
 
         $response = $this->actingAs($customer)->get(route('admin.medicine-profile'));
 
@@ -216,7 +216,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_non_admin_cannot_download_a_dashboard_report(): void
     {
-        $customer = User::factory()->create(['role' => 'pelanggan']);
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
 
         $response = $this->actingAs($customer)->get(route('admin.dashboard.report'));
 

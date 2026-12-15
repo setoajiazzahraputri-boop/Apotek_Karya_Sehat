@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
@@ -15,14 +15,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::updateOrCreate(
-            ['email' => 'test@example.com'],
-            [
-                'name' => 'Test User',
-                'password' => 'password',
-                'role' => 'pelanggan',
-            ]
-        );
+        if (! app()->environment(['local', 'testing'])) {
+            throw new RuntimeException('DatabaseSeeder hanya boleh dijalankan pada environment local atau testing.');
+        }
 
         $this->call([
             AdminUserSeeder::class,

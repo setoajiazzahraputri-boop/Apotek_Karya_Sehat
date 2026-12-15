@@ -3,20 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-<<<<<<< HEAD
-
-class Order extends Model
-{
-    protected $fillable = [
-        'customer_name', 'contact_number', 'pickup_method', 'pickup_time',
-        'prescription_photo_path', 'subtotal', 'service_fee', 'pickup_fee', 'total', 'status'
-    ];
-
-    public function items()
-    {
-        return $this->hasMany(OrderItem::class);
-    }
-=======
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -43,10 +29,16 @@ class Order extends Model
         'code',
         'recipient_name',
         'recipient_phone',
+        'pickup_method',
+        'pickup_time',
         'status',
         'prescription_status',
         'payment_status',
+        'payment_method',
         'pickup_status',
+        'subtotal',
+        'service_fee',
+        'pickup_fee',
         'total_amount',
         'notes',
         'rejection_reason',
@@ -62,6 +54,9 @@ class Order extends Model
     protected function casts(): array
     {
         return [
+            'subtotal' => 'integer',
+            'service_fee' => 'integer',
+            'pickup_fee' => 'integer',
             'total_amount' => 'integer',
             'placed_at' => 'datetime',
             'payment_verified_at' => 'datetime',
@@ -92,5 +87,4 @@ class Order extends Model
     {
         return $this->hasMany(Payment::class);
     }
->>>>>>> 106e3ab9718cfacb943fc6cb7926ec97fb6bdd54
 }

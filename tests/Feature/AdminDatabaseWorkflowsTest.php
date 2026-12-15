@@ -246,7 +246,7 @@ class AdminDatabaseWorkflowsTest extends TestCase
     public function test_private_prescription_and_payment_files_require_admin_authentication(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $customer = User::factory()->create(['role' => 'pelanggan']);
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
         $order = Order::where('code', 'AKS-202612-0002')->firstOrFail();
         $prescription = $order->prescriptions()->firstOrFail();
         $payment = Payment::where('reference', 'DEMO-TRANSFER-0003')->firstOrFail();

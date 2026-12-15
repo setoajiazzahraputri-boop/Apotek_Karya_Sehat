@@ -6,6 +6,7 @@ use App\Models\Medicine;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PharmacyProfile;
+use App\Models\User;
 use Database\Seeders\PharmacyDomainSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -25,7 +26,7 @@ class PharmacyDomainDatabaseTest extends TestCase
         ]);
         $this->assertDatabaseHas('users', [
             'email' => 'siti.rahmawati@apotek.test',
-            'role' => 'pelanggan',
+            'role' => User::ROLE_CUSTOMER,
         ]);
         $this->assertDatabaseHas('orders', ['code' => 'AKS-202612-0001']);
     }
@@ -75,6 +76,16 @@ class PharmacyDomainDatabaseTest extends TestCase
             'amount' => 15000,
             'rejection_reason' => 'Nominal transfer lebih rendah dari tagihan.',
         ]);
+    }
+
+    public function test_role_migration_converts_legacy_roles_to_customer(): void
+    {
+        $user = User::factory()->create(['role' => 'pelanggan']);
+        $migration = require database_path('migrations/2026_12_15_000001_normalize_user_roles.php');
+
+        $migration->up();
+
+        $this->assertSame(User::ROLE_CUSTOMER, $user->fresh()->role);
     }
 
     public function test_order_history_keeps_snapshots_when_catalog_medicine_is_deleted(): void

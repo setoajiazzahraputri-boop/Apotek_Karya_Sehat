@@ -15,6 +15,9 @@
                 @if (session('status'))
                     <p class="handover-feedback is-success" role="status">{{ session('status') }}</p>
                 @endif
+                @if (session('error'))
+                    <p class="handover-feedback is-error" role="alert">{{ session('error') }}</p>
+                @endif
                 @include('admin.pickup-handover.partials.queue')
             </section>
 

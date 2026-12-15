@@ -59,7 +59,7 @@ class AdminOrdersTest extends TestCase
 
     public function test_non_admin_cannot_access_orders_and_invalid_order_ids_are_not_found(): void
     {
-        $customer = User::factory()->create(['role' => 'pelanggan']);
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
         $this->actingAs($customer)->get(route('admin.orders'))->assertForbidden();
         $this->post(route('admin.orders.cancel', 'AKS-202612-0002'))->assertForbidden();
 

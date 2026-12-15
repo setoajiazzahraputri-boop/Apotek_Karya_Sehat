@@ -213,6 +213,7 @@ class PaymentVerificationController extends Controller
         $order = $payment->order;
         $methodLabels = [
             'bank_transfer' => 'Transfer Bank',
+            'ewallet' => 'E-Wallet',
             'cash' => 'Tunai',
         ];
         $canReview = $payment->status === Payment::STATUS_PENDING
@@ -256,6 +257,6 @@ class PaymentVerificationController extends Controller
 
     private function ensureAdmin(Request $request): void
     {
-        abort_unless($request->user()?->role === 'admin', 403);
+        abort_unless($request->user()?->isAdmin(), 403);
     }
 }

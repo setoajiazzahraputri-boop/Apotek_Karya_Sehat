@@ -32,7 +32,7 @@ class AdminUserSeeder extends Seeder
             [
                 'name' => 'Admin Apotek Karya Sehat',
                 'password' => $password,
-                'role' => 'admin',
+                'role' => User::ROLE_ADMIN,
             ]
         );
     }

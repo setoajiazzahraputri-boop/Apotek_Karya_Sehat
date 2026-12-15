@@ -168,7 +168,7 @@ class PharmacyDomainSeeder extends Seeder
                 [
                     'name' => $definition['name'],
                     'password' => 'password123',
-                    'role' => 'pelanggan',
+                    'role' => User::ROLE_CUSTOMER,
                 ]
             );
         }

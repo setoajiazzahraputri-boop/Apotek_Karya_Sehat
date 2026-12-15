@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
 
 class LoginController extends Controller
@@ -35,22 +34,18 @@ class LoginController extends Controller
         $request->session()->regenerate();
 
         $user = Auth::user();
-        $isAdmin = $user?->role === 'admin';
-        $dashboardRoute = match ($user?->role) {
-            'admin' => 'admin.dashboard',
-            default => 'pelanggan.dashboard',
-        };
+        if ($user === null || (! $user->isAdmin() && ! $user->isCustomer())) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
 
-        $fallbackUrl = Route::has($dashboardRoute) ? route($dashboardRoute) : route('home');
-        $intendedPath = parse_url((string) $request->session()->get('url.intended'), PHP_URL_PATH);
-
-        if (! $isAdmin && (
-            $intendedPath === '/admin'
-            || (is_string($intendedPath) && str_starts_with($intendedPath, '/admin/'))
-        )) {
-            $request->session()->forget('url.intended');
+            return back()
+                ->withErrors(['email' => 'Akun ini tidak memiliki peran yang valid.'])
+                ->onlyInput('email');
         }
 
-        return redirect()->intended($fallbackUrl);
+        $request->session()->forget('url.intended');
+
+        return redirect()->route($user->isAdmin() ? 'admin.dashboard' : 'home');
     }
 }

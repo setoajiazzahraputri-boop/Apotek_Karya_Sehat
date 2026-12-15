@@ -28,7 +28,7 @@ class AdminPaymentVerificationTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Verifikasi Pembayaran');
-        $response->assertSee('Cocokkan bukti transfer pelanggan dengan mutasi rekening apotek.');
+        $response->assertSee('Cocokkan bukti transfer bank atau E-Wallet pelanggan dengan mutasi rekening apotek.');
         $response->assertSee('Menunggu Verifikasi');
         $response->assertSee('Disetujui hari ini');
         $response->assertSee('Ditolak hari ini');
@@ -45,7 +45,7 @@ class AdminPaymentVerificationTest extends TestCase
 
     public function test_non_admin_cannot_open_payment_verification(): void
     {
-        $customer = User::factory()->create(['role' => 'pelanggan']);
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
 
         $this->actingAs($customer)
             ->get(route('admin.payment-verification'))

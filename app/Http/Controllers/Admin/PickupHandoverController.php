@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class PickupHandoverController extends Controller
 {
@@ -81,25 +82,39 @@ class PickupHandoverController extends Controller
         ]);
     }
 
-    public function complete(Request $request, string $code): RedirectResponse
+    public function complete(Request $request, string $code): Response
     {
         $this->ensureAdmin($request);
         $validated = $request->validate([
             'checks' => ['required', 'array'],
             'checks.*' => ['required', 'in:'.implode(',', self::CHECKLIST_ITEMS)],
+        ], [
+            'checks.required' => 'Centang semua item daftar periksa sebelum menyelesaikan serah terima.',
+            'checks.array' => 'Daftar periksa serah terima tidak valid.',
+            'checks.*.required' => 'Daftar periksa serah terima tidak valid.',
+            'checks.*.in' => 'Daftar periksa serah terima tidak valid.',
         ]);
-        abort_unless(array_diff(self::CHECKLIST_ITEMS, $validated['checks']) === [], 422);
+        if (array_diff(self::CHECKLIST_ITEMS, $validated['checks']) !== []) {
+            $message = 'Centang semua item daftar periksa sebelum menyelesaikan serah terima.';
 
-        DB::transaction(function () use ($code): void {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => $message,
+                    'errors' => ['checks' => [$message]],
+                ], 422);
+            }
+
+            return redirect()
+                ->route('admin.pickup-handover', ['status' => 'ready', 'order' => $code])
+                ->withErrors(['checks' => $message])
+                ->withInput();
+        }
+
+        $completed = DB::transaction(function () use ($code): bool {
             $order = Order::query()->where('code', $code)->lockForUpdate()->firstOrFail();
-            abort_unless(
-                $order->status !== Order::STATUS_CANCELLED
-                    && $order->status === Order::STATUS_READY_FOR_PICKUP
-                    && $order->pickup_status === 'ready'
-                    && $order->payment_status === 'paid'
-                    && in_array($order->prescription_status, ['not_required', 'approved'], true),
-                409
-            );
+            if (! $this->canComplete($order)) {
+                return false;
+            }
 
             $order->update([
                 'status' => Order::STATUS_COMPLETED,
@@ -107,7 +122,21 @@ class PickupHandoverController extends Controller
                 'picked_up_at' => now(),
                 'picked_up_by' => $order->recipient_name,
             ]);
+
+            return true;
         });
+
+        if (! $completed) {
+            $message = 'Pesanan belum dapat diselesaikan. Pastikan statusnya siap diambil, pembayaran lunas, dan resep disetujui atau tidak diwajibkan.';
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 409);
+            }
+
+            return redirect()
+                ->route('admin.pickup-handover', ['status' => 'ready', 'order' => $code])
+                ->with('error', $message);
+        }
 
         return redirect()
             ->route('admin.pickup-handover', ['status' => 'completed', 'order' => $code])
@@ -214,10 +243,7 @@ class PickupHandoverController extends Controller
                 && $order->pickup_status === 'not_ready'
                 && $order->payment_status === 'paid'
                 && in_array($order->prescription_status, ['not_required', 'approved'], true),
-            'canComplete' => $status === 'ready'
-                && $order->status === Order::STATUS_READY_FOR_PICKUP
-                && $order->payment_status === 'paid'
-                && in_array($order->prescription_status, ['not_required', 'approved'], true),
+            'canComplete' => $this->canComplete($order),
             'reminderRequestedAt' => $order->reminder_requested_at?->format('d M Y, H.i'),
             'completed' => $status === 'completed',
         ];
@@ -225,6 +251,14 @@ class PickupHandoverController extends Controller
 
     private function ensureAdmin(Request $request): void
     {
-        abort_unless($request->user()?->role === 'admin', 403);
+        abort_unless($request->user()?->isAdmin(), 403);
+    }
+
+    private function canComplete(Order $order): bool
+    {
+        return $order->status === Order::STATUS_READY_FOR_PICKUP
+            && $order->pickup_status === 'ready'
+            && $order->payment_status === 'paid'
+            && in_array($order->prescription_status, ['not_required', 'approved'], true);
     }
 }

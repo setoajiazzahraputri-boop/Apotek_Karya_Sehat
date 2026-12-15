@@ -91,6 +91,88 @@ class AdminPickupHandoverTest extends TestCase
         ]);
     }
 
+    public function test_order_awaiting_payment_verification_cannot_be_completed_and_explains_conflict(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $order = Order::where('code', 'AKS-202612-0003')->firstOrFail();
+        $message = 'Pesanan belum dapat diselesaikan. Pastikan statusnya siap diambil, pembayaran lunas, dan resep disetujui atau tidak diwajibkan.';
+
+        $this->actingAs($admin)
+            ->followingRedirects()
+            ->post(route('admin.pickup-handover.complete', $order->code), [
+                'checks' => ['order-code', 'recipient-identity', 'usage-instructions'],
+            ])
+            ->assertOk()
+            ->assertSee($message);
+
+        $this->withHeader('Accept', 'application/json')
+            ->post(route('admin.pickup-handover.complete', $order->code), [
+                'checks' => ['order-code', 'recipient-identity', 'usage-instructions'],
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('message', $message);
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => Order::STATUS_AWAITING_PAYMENT_VERIFICATION,
+            'payment_status' => 'pending_verification',
+            'pickup_status' => 'not_ready',
+            'prescription_status' => 'approved',
+        ]);
+    }
+
+    public function test_completion_requires_paid_order_and_approved_or_unneeded_prescription(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $order = Order::where('code', 'AKS-202612-0004')->firstOrFail();
+        $this->actingAs($admin);
+
+        $order->update(['payment_status' => 'pending_verification']);
+        $this->post(route('admin.pickup-handover.complete', $order->code), [
+            'checks' => ['order-code', 'recipient-identity', 'usage-instructions'],
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $order->update([
+            'payment_status' => 'paid',
+            'prescription_status' => 'pending',
+        ]);
+        $this->post(route('admin.pickup-handover.complete', $order->code), [
+            'checks' => ['order-code', 'recipient-identity', 'usage-instructions'],
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => Order::STATUS_READY_FOR_PICKUP,
+            'pickup_status' => 'ready',
+            'payment_status' => 'paid',
+            'prescription_status' => 'pending',
+        ]);
+    }
+
+    public function test_admin_can_complete_handover_after_all_requirements_are_met(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $order = Order::where('code', 'AKS-202612-0004')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post(route('admin.pickup-handover.complete', $order->code), [
+                'checks' => ['order-code', 'recipient-identity', 'usage-instructions'],
+            ])
+            ->assertRedirect(route('admin.pickup-handover', [
+                'status' => 'completed',
+                'order' => $order->code,
+            ]))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => Order::STATUS_COMPLETED,
+            'pickup_status' => 'completed',
+            'payment_status' => 'paid',
+            'prescription_status' => 'not_required',
+        ]);
+    }
+
     public function test_cancelled_order_cannot_be_completed_even_with_stale_ready_status(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
@@ -105,7 +187,8 @@ class AdminPickupHandoverTest extends TestCase
             ->post(route('admin.pickup-handover.complete', $order->code), [
                 'checks' => ['order-code', 'recipient-identity', 'usage-instructions'],
             ])
-            ->assertStatus(409);
+            ->assertRedirect()
+            ->assertSessionHas('error');
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
@@ -121,7 +204,7 @@ class AdminPickupHandoverTest extends TestCase
 
     public function test_non_admin_cannot_open_pickup_handover(): void
     {
-        $customer = User::factory()->create(['role' => 'pelanggan']);
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
 
         $this->actingAs($customer)
             ->get(route('admin.pickup-handover'))
