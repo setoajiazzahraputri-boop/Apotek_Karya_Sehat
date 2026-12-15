@@ -9,26 +9,30 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Order extends Model
 {
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_AWAITING_PRESCRIPTION_REVIEW = 'awaiting_prescription_review';
+    public const STATUS_AWAITING_PAYMENT = 'awaiting_payment';
+    public const STATUS_AWAITING_PAYMENT_VERIFICATION = 'awaiting_payment_verification';
+    public const STATUS_PROCESSING = 'processing';
+    public const STATUS_READY_FOR_PICKUP = 'ready_for_pickup';
+    public const STATUS_COMPLETED = 'completed';
+    public const STATUS_CANCELLED = 'cancelled';
+
     use HasFactory;
 
     protected $fillable = [
         'user_id',
-<<<<<<< HEAD
         'code',
         'recipient_name',
         'recipient_phone',
         'pickup_method',
         'pickup_time',
-=======
         'reference',
         'title',
         'details',
->>>>>>> cce3266ef383c9069f3fcc7a726e0128670f7410
         'status',
         'payment_method',
         'payment_status',
-<<<<<<< HEAD
-        'payment_method',
         'pickup_status',
         'subtotal',
         'service_fee',
@@ -43,7 +47,6 @@ class Order extends Model
         'picked_up_by',
         'reminder_requested_by',
         'reminder_requested_at',
-=======
         'total',
         'verified_at',
         'payment_confirmed_at',
@@ -55,13 +58,11 @@ class Order extends Model
         'pickup_counter',
         'pharmacist_name',
         'completed_at',
->>>>>>> cce3266ef383c9069f3fcc7a726e0128670f7410
     ];
 
     protected function casts(): array
     {
         return [
-<<<<<<< HEAD
             'subtotal' => 'integer',
             'service_fee' => 'integer',
             'pickup_fee' => 'integer',
@@ -73,7 +74,6 @@ class Order extends Model
             'ready_for_pickup_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'reminder_requested_at' => 'datetime',
-=======
             'total' => 'decimal:2',
             'verified_at' => 'datetime',
             'payment_confirmed_at' => 'datetime',
@@ -83,7 +83,6 @@ class Order extends Model
             'pickup_window_start' => 'datetime',
             'pickup_window_end' => 'datetime',
             'completed_at' => 'datetime',
->>>>>>> cce3266ef383c9069f3fcc7a726e0128670f7410
         ];
     }
 
@@ -132,9 +131,6 @@ class Order extends Model
             || $status === 'siap diambil'
             || $status === 'siap diambil di apotek';
     }
-<<<<<<< HEAD
-}
-=======
 
     public function isCompleted(): bool
     {
@@ -272,4 +268,3 @@ class Order extends Model
         }, $stages, array_keys($stages));
     }
 }
->>>>>>> cce3266ef383c9069f3fcc7a726e0128670f7410

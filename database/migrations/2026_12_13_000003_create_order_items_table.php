@@ -8,20 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('order_items', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('order_id')->constrained()->cascadeOnDelete();
-            $table->string('name');
-            $table->string('dosage')->nullable();
-            $table->string('unit')->default('strip');
-            $table->unsignedInteger('quantity');
-            $table->decimal('subtotal', 12, 2);
-            $table->timestamps();
-        });
+       
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('order_items');
+        
     }
 };

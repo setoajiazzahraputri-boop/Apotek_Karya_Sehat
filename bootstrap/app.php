@@ -14,11 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-<<<<<<< HEAD
-            'role' => EnsureUserHasRole::class,
-=======
             'customer' => EnsureCustomerRole::class,
->>>>>>> cce3266ef383c9069f3fcc7a726e0128670f7410
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

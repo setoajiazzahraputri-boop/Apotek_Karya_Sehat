@@ -9,10 +9,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('orders', function (Blueprint $table) {
-            $table->timestamp('pickup_deadline')->nullable()->after('ready_at');
-            $table->timestamp('pickup_window_start')->nullable()->after('pickup_deadline');
-            $table->timestamp('pickup_window_end')->nullable()->after('pickup_window_start');
-            $table->string('pickup_counter', 100)->nullable()->after('pickup_window_end');
+            $table->timestamp('pickup_deadline')->nullable();
+            $table->timestamp('pickup_window_start')->nullable();
+            $table->timestamp('pickup_window_end')->nullable();
+            $table->string('pickup_counter', 100)->nullable();
         });
     }
 
