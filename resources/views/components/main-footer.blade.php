@@ -1,5 +1,5 @@
 <footer class="main-footer">
-    @if (request()->routeIs('home', 'katalog.index', 'obat.detail'))
+    @if (request()->routeIs('home', 'katalog.index', 'obat.detail', 'profile', 'pesanan.index', 'pesanan.show'))
         <div class="footer-content landing-footer-content">
             <div class="footer-column">
                 <p class="footer-name">Apotek Karya Sehat</p>
@@ -11,7 +11,7 @@
                 <a href="{{ route('home') }}">Beranda</a>
                 <a href="{{ route('katalog.index') }}">Daftar &amp; Pencarian Obat</a>
                 <a href="{{ route('home') }}#informasi-apotek">Jam Operasional &amp; Lokasi</a>
-                <a href="{{ route('home') }}#pesanan-saya">Pelacakan Pesanan</a>
+                <a href="{{ route('pesanan.index') }}">Pelacakan Pesanan</a>
             </div>
             <div class="footer-column">
                 <h2>Hubungi Kami</h2>

@@ -1,0 +1,109 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 32px;
+    color: #191d19;
+    background: #f7faf3;
+    font-family: Arial, sans-serif;
+}
+
+.receipt {
+    width: min(100%, 640px);
+    margin: 0 auto;
+    padding: 32px;
+    border: 1px solid #d5ddd3;
+    border-radius: 16px;
+    background: #fff;
+}
+
+.receipt header,
+.receipt footer {
+    text-align: center;
+}
+
+.receipt header p {
+    margin: 0;
+    color: #125c30;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.receipt header span,
+.receipt footer p {
+    color: #404940;
+    font-size: 13px;
+}
+
+.receipt h1,
+.receipt h2 {
+    color: #125c30;
+}
+
+.receipt dl {
+    margin: 0;
+}
+
+.receipt dl div,
+.receipt-item,
+.receipt-total {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 10px 0;
+    border-bottom: 1px solid #d5ddd3;
+}
+
+.receipt dt,
+.receipt dd {
+    margin: 0;
+}
+
+.receipt dd,
+.receipt-item strong,
+.receipt-total strong {
+    font-weight: 700;
+    text-align: right;
+}
+
+.receipt-item small {
+    color: #404940;
+}
+
+.receipt-total {
+    margin-top: 12px;
+    border: 0;
+    color: #0b4623;
+    background: #e6f4ea;
+    padding: 14px;
+}
+
+.receipt-print-button {
+    display: block;
+    margin: 20px auto 0;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 10px;
+    color: #fff;
+    background: #125c30;
+    cursor: pointer;
+}
+
+@media print {
+    body {
+        padding: 0;
+        background: #fff;
+    }
+
+    .receipt {
+        width: 100%;
+        border: 0;
+    }
+
+    .receipt-print-button {
+        display: none;
+    }
+}
