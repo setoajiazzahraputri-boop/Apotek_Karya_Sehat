@@ -169,6 +169,29 @@ body.landing-page {
     cursor: pointer;
 }
 
+.landing-page .navigation-account {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.landing-page .navigation-logout {
+    margin: 0;
+}
+
+.landing-page .navigation-logout button {
+    min-height: 36px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--ink-600);
+    background: #fff;
+    font: inherit;
+    font-size: 12px;
+    line-height: 18px;
+    cursor: pointer;
+}
+
 .hero-section {
     border-bottom: 1px solid var(--line);
     background: linear-gradient(157deg, #f8faf8 0%, #e9f5ee 100%);
@@ -860,6 +883,10 @@ body.landing-page {
         grid-area: action;
     }
 
+    .landing-page .navigation-account {
+        grid-area: action;
+    }
+
     .hero-grid {
         grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
         gap: 24px;
@@ -948,6 +975,15 @@ body.landing-page {
 
     .landing-page .navigation-action button {
         max-width: 120px;
+    }
+
+    .landing-page .navigation-account {
+        gap: 4px;
+    }
+
+    .landing-page .navigation-logout button {
+        padding-inline: 8px;
+        font-size: 11px;
     }
 
     .landing-page .navigation-links a {

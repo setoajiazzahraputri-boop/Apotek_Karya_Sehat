@@ -2,15 +2,15 @@
 
 use Illuminate\Database\Migrations\Migration;
 
-class CreateOrdersTable extends Migration
+return new class extends Migration
 {
-    public function up()
+    public function up(): void
     {
         // Replaced by the normalized orders schema in migration 000102.
     }
 
-    public function down()
+    public function down(): void
     {
         // Intentionally empty: this legacy migration no longer owns the orders table.
     }
-}
+};

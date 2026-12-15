@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+<<<<<<< HEAD
 use App\Models\Medicine;
 use App\Models\Order;
 use App\Models\Payment;
@@ -9,6 +10,10 @@ use App\Models\PharmacyProfile;
 use App\Models\User;
 use App\Services\MedicineCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+=======
+// use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Models\User;
+>>>>>>> cce3266ef383c9069f3fcc7a726e0128670f7410
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -866,7 +871,7 @@ class ExampleTest extends TestCase
                 'slug' => 'ibuprofen-400-mg',
                 'qty' => 1,
             ])
-                ->assertRedirect(route('obat.detail', ['slug' => 'ibuprofen-400-mg', 'qty' => 1]))
+            ->assertRedirect(route('obat.detail', ['slug' => 'ibuprofen-400-mg', 'qty' => 1]))
             ->assertSessionHasErrors('qty')
             ->assertSessionMissing('cart');
     }
@@ -917,6 +922,7 @@ class ExampleTest extends TestCase
         $response->assertRedirect('/daftar');
         $response->assertSessionHasErrors(['name', 'email', 'password']);
     }
+<<<<<<< HEAD
 
     public function test_public_registration_always_creates_a_customer_account(): void
     {
@@ -951,3 +957,6 @@ class ExampleTest extends TestCase
         ]);
     }
 }
+=======
+}
+>>>>>>> cce3266ef383c9069f3fcc7a726e0128670f7410

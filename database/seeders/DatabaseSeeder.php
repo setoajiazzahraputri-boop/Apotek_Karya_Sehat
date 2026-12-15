@@ -23,5 +23,7 @@ class DatabaseSeeder extends Seeder
             AdminUserSeeder::class,
             PharmacyDomainSeeder::class,
         ]);
+
+        $this->call(OrderSeeder::class);
     }
 }

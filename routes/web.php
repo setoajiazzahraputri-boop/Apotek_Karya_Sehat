@@ -7,15 +7,17 @@ use App\Http\Controllers\Admin\OrderReportController;
 use App\Http\Controllers\Admin\OrdersController;
 use App\Http\Controllers\Admin\PaymentVerificationController;
 use App\Http\Controllers\Admin\PickupHandoverController;
-use App\Http\Controllers\HomeController;
-use App\Http\Controllers\MedicineCatalogController;
-use App\Http\Controllers\MedicineDetailController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CartPembayaran;
-use App\Http\Controllers\PrescriptionController;
-use App\Http\Controllers\PaymentController;
-use App\Http\Controllers\OrderStatusController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\MedicineCatalogController;
+use App\Http\Controllers\MedicineDetailController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OrderStatusController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PrescriptionController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RegistrationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -49,6 +51,16 @@ Route::post('/daftar', [RegistrationController::class, 'store'])->name('register
 Route::get('/masuk', [LoginController::class, 'create'])->name('login');
 Route::post('/masuk', [LoginController::class, 'store'])->name('login.store');
 Route::view('/lupa-kata-sandi', 'auth.password-help')->name('password.request');
+
+Route::middleware(['auth', 'customer'])->group(function () {
+    Route::get('/profil', [ProfileController::class, 'show'])->name('profile');
+    Route::put('/profil/informasi', [ProfileController::class, 'updatePersonalInfo'])->name('profile.update.personal');
+    Route::put('/profil/kata-sandi', [ProfileController::class, 'updatePassword'])->name('profile.update.password');
+    Route::get('/pesanan-saya', [OrderController::class, 'index'])->name('pesanan.index');
+    Route::get('/pesanan-saya/{order}', [OrderController::class, 'show'])->name('pesanan.show');
+    Route::get('/pesanan-saya/{order}/struk', [OrderController::class, 'receipt'])->name('pesanan.receipt');
+    Route::get('/notifikasi-pengambilan/{order?}', [OrderController::class, 'notification'])->name('pesanan.notification');
+});
 
 Route::post('/keluar', function (Request $request) {
     auth()->logout();

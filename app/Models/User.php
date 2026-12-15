@@ -26,6 +26,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'phone',
         'password',
         'role',
     ];
@@ -57,6 +58,7 @@ class User extends Authenticatable
     {
         return $this->hasMany(Order::class);
     }
+<<<<<<< HEAD
 
     public function uploadedPrescriptions(): HasMany
     {
@@ -83,3 +85,6 @@ class User extends Authenticatable
         return $this->role === self::ROLE_CUSTOMER;
     }
 }
+=======
+}
+>>>>>>> cce3266ef383c9069f3fcc7a726e0128670f7410

@@ -14,14 +14,21 @@
             <a href="{{ route('home') }}" @class(['navigation-link-active' => request()->routeIs('home')])>Beranda</a>
             <a href="{{ route('katalog.index') }}" @class(['navigation-link-active' => request()->routeIs('katalog.index', 'obat.detail')])>Daftar Obat</a>
             <a href="{{ route('home') }}#informasi-apotek">Informasi Apotek</a>
-            <a href="{{ route('home') }}#pesanan-saya">Pesanan Saya</a>
+            <a href="{{ route('pesanan.index') }}" @class(['navigation-link-active' => request()->routeIs('pesanan.index', 'pesanan.show')])>Pesanan Saya</a>
         </div>
 
         @auth
-            <form method="POST" action="{{ route('logout') }}" class="navigation-action">
-                @csrf
-                <button type="submit" aria-label="Keluar dari akun {{ auth()->user()->name }}">{{ auth()->user()->name }}</button>
-            </form>
+            <div class="navigation-account">
+                @if (in_array(auth()->user()->role, ['customer', 'pelanggan'], true))
+                    <a class="navigation-action" href="{{ route('profile') }}" aria-label="Buka profil {{ auth()->user()->name }}">{{ auth()->user()->name }}</a>
+                @else
+                    <span class="navigation-action">{{ auth()->user()->name }}</span>
+                @endif
+                <form method="POST" action="{{ route('logout') }}" class="navigation-logout">
+                    @csrf
+                    <button type="submit" aria-label="Keluar dari akun {{ auth()->user()->name }}">Keluar</button>
+                </form>
+            </div>
         @else
             <a class="navigation-action" href="{{ route('login') }}">Masuk / Daftar</a>
         @endauth

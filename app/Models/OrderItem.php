@@ -2,31 +2,31 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderItem extends Model
 {
+<<<<<<< HEAD
+=======
+    use HasFactory;
+
+>>>>>>> cce3266ef383c9069f3fcc7a726e0128670f7410
     protected $fillable = [
         'order_id',
-        'medicine_id',
-        'line_number',
-        'medicine_sku',
-        'medicine_name',
-        'medicine_type',
-        'quantity',
+        'name',
+        'dosage',
         'unit',
-        'unit_price',
+        'quantity',
         'subtotal',
     ];
 
     protected function casts(): array
     {
         return [
-            'line_number' => 'integer',
             'quantity' => 'integer',
-            'unit_price' => 'integer',
-            'subtotal' => 'integer',
+            'subtotal' => 'decimal:2',
         ];
     }
 
@@ -34,9 +34,13 @@ class OrderItem extends Model
     {
         return $this->belongsTo(Order::class);
     }
+<<<<<<< HEAD
 
     public function medicine(): BelongsTo
     {
         return $this->belongsTo(Medicine::class);
     }
 }
+=======
+}
+>>>>>>> cce3266ef383c9069f3fcc7a726e0128670f7410
